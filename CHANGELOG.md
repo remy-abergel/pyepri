@@ -47,6 +47,8 @@
   git+https://github.com/remy-abergel/pyepri.git``
   ([#28](../../pull/28))
 
+### Work in Progress
+
 ## v1.1.1 (December 5th, 2025)
 
 ### New features & improvements
