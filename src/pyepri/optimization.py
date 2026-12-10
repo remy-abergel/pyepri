@@ -939,13 +939,12 @@ def tvsolver_cp2016_multisrc(init, gradf, Lf, lbda, grad, div, Lgrad,
     
     return out
 
-def mm_solver_dev(alpha, grad_surrogate, update_eta, update_stepsize,
-                  backend=None, nitermax_outer=100,
-                  nitermax_inner=2000, nitermin_inner=10,
-                  tol_outer=1e-3, tol_inner=5e-2, displayer=None,
-                  Ndisplay=10, evalE=None, verbose=False, video=False,
-                  positivity=False, restart=True, return_best=True,
-                  msg=None, notest=False):
+def mm_solver(alpha, grad_surrogate, update_eta, update_stepsize,
+              backend=None, nitermax_outer=100, nitermax_inner=2000,
+              nitermin_inner=10, tol_outer=1e-3, tol_inner=5e-2,
+              displayer=None, Ndisplay=10, evalE=None, verbose=False,
+              video=False, positivity=False, restart=True,
+              return_best=True, msg=None, notest=False):
     
     """TODO header"""
     
