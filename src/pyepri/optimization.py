@@ -939,6 +939,195 @@ def tvsolver_cp2016_multisrc(init, gradf, Lf, lbda, grad, div, Lgrad,
     
     return out
 
+def mm_solver_dev(alpha, grad_surrogate, update_eta, update_stepsize,
+                  backend=None, nitermax_outer=100,
+                  nitermax_inner=2000, nitermin_inner=10,
+                  tol_outer=1e-3, tol_inner=5e-2, displayer=None,
+                  Ndisplay=10, evalE=None, verbose=False, video=False,
+                  positivity=False, restart=True, return_best=True,
+                  msg=None, notest=False):
+    
+    """TODO header"""
+    
+    # backend inference (if necessary)
+    if backend is None:
+        backend = checks._backend_inference_(alpha=alpha, eta=eta)
+    
+    # consistency checks
+    # TODO
+    
+    # retrieve data type in str format
+    dtype = backend.lib_to_str_dtypes[alpha.dtype]
+    
+    # if needed, allocate memory for E and compute E[0]
+    nitermax = nitermax_outer * nitermax_inner
+    if evalE is not None:
+        E = backend.zeros((1+nitermax//Ndisplay,), dtype=dtype)
+        fid, reg = evalE(alpha) # fid = data-fidelity, reg = regularity
+        E[0] = fid + reg
+        best_energy = fid + reg
+        best_alpha = backend.copy(alpha)
+        best_iteration = 0        
+    else:
+        E = None
+        best_energy = math.inf
+        best_alpha = None
+        best_iteration = 0
+    restart_count = 0
+    
+    # deal with verbose mode
+    if verbose:
+        _msg2_ = f"iteration 0 (outer = 0, inner = 0): rel = (outer = N.A., inner = N.A.)"
+        if evalE is not None:
+            _msg2_ += f", E = {fid:.5e} + {reg:.5e} = {fid + reg:.5e}"
+        if msg is not None:
+            _msg2_ += f", {msg(alpha)}"
+        print(_msg2_)
+    
+    # deal with video mode
+    if video:
+        if displayer is None:
+            displayer = displayers.create(backend.to_numpy(alpha))
+        fg = displayer.init_display(backend.to_numpy(alpha))
+        if evalE is None:
+            _msg1_ = f"iteration 0 : rel = N.A."
+        else:
+            _msg1_ = f"iteration 0 : E = {fid:.5e} + {reg:.5e} = {fid + reg:.5e}"
+        displayer.title(_msg1_)
+        fgnum = displayer.get_number(fg)
+    
+    # outer iterations
+    iter_outer = iter_total = 0
+    inner_iter_count = backend.zeros(1 + nitermax_outer, dtype='int32')
+    stepsize_history = backend.zeros(1 + nitermax, dtype=dtype)
+    alphasquare = deltasquare = 0.
+    stop = iter_outer >= nitermax_outer
+    while not stop:
+        
+        # update eta from alpha
+        eta = update_eta(alpha)
+        
+        # update gradient stepsize parameter
+        step = update_stepsize(eta)
+        
+        # perform inner iterations
+        t = 1.
+        alpha_start = backend.copy(alpha)
+        alphabar = backend.copy(alpha)
+        iter_inner = 0
+        stop_inner = iter_inner >= nitermax_inner
+        while not stop_inner:
+            
+            # update alphabar 
+            gradsurr = grad_surrogate(alphabar, eta)
+            alpha_next = alphabar - step * gradsurr
+            if positivity:
+                alpha_next = backend.maximum(alpha_next, 0)
+            
+            # compute gradient mapping (needed for inner loop early stopping)
+            Gsquare = ((alphabar - alpha_next)**2).sum().item()
+            if 0 == iter_inner:
+                G0square = Gsquare
+            relsquare = Gsquare / G0square
+            
+            # update alpha (deal with nesterov acceleration & restarting strategy)
+            if restart:
+                restart_score = ((alphabar - alpha_next) * (alpha_next - alpha)).sum().item()
+                if restart_score > 0.0:
+                    restart_count += 1
+                    t = 1.0
+                    alphabar = backend.copy(alpha_next)
+                else:
+                    t_next = .5 * (1. + math.sqrt(1. + 4. * t * t))
+                    alphabar = alpha_next + ((t - 1.) / t_next) * (alpha_next - alpha)
+                    t = t_next
+            else:
+                t_next = .5 * (1. + math.sqrt(1. + 4. * t * t))
+                alphabar = alpha_next + ((t - 1.) / t_next) * (alpha_next - alpha)
+                t = t_next
+            alpha = alpha_next
+            
+            # update iteration counts
+            iter_inner += 1
+            iter_total += 1
+            
+            # check inner stopping criterion
+            test = (iter_inner >= nitermax_inner)
+            stop_inner = test or (iter_inner >= nitermin_inner and Gsquare < tol_inner**2 * G0square)
+            
+            # deal with energy evaluation
+            if evalE is not None and 0 == iter_total % Ndisplay:
+                fid, reg = evalE(alpha)
+                E[iter_total//Ndisplay] = fid + reg
+                energy = fid + reg
+                if return_best and energy < best_energy:
+                    best_energy = energy
+                    best_alpha = backend.copy(alpha)
+                    best_iteration = iter_total
+            
+            # deal with verbose and video modes
+            if (verbose or video) and 0 == iter_total % Ndisplay:
+                rel_inner = "N.A." if math.isinf(relsquare) else f"{math.sqrt(relsquare):.2e}"
+                rel_outer = "N.A." if alphasquare == 0 else f"{math.sqrt(deltasquare / alphasquare):.2e}"
+                _msg2_ = f"iteration {iter_total} (outer = {iter_outer}, inner = {iter_inner}): rel = (outer = {rel_outer}, inner = {rel_inner})"
+                if evalE is not None:
+                    _msg1_ = f"iteration {iter_total} : E = {fid:.5e} + {reg:.5e} = {fid + reg:.5e}"
+                    _msg2_ += f", E = {fid:.5e} + {reg:.5e} = {fid + reg:.5e}"
+                if msg is not None:
+                    _msg2_ += f", {msg(alpha)}"
+                if verbose:
+                    print(_msg2_)
+                if video and plt.fignum_exists(fgnum):
+                    displayer.update_display(backend.to_numpy(alpha), fg)
+                    displayer.title(_msg1_)
+                    displayer.pause()
+            
+            # deal with window close event
+            if video and not plt.fignum_exists(fgnum):
+                stop = stop_inner = True
+                break
+        
+        # keep track of inner iterations count
+        inner_iter_count[iter_outer] = iter_inner
+        
+        # keep track of stepsize evolution
+        stepsize_history[iter_outer] = step
+        
+        # update outer loop stopping criterion
+        iter_outer += 1
+        deltasquare = ((alpha - alpha_start)**2).sum().item()
+        alphasquare = (alpha_start**2).sum().item()
+        stop = (iter_outer >= nitermax_outer) or (deltasquare < tol_outer**2 * alphasquare)
+        
+        # check outer loop stopping criterion
+        if stop or (video and not plt.fignum_exists(fgnum)):
+            if E is not None:
+                E = E[0:iter_total//Ndisplay+1]
+            inner_iter_count = inner_iter_count[0:iter_outer]
+            stepsize_history = stepsize_history[0:iter_total//Ndisplay+1]
+            stop = stop_inner = True
+            break
+    
+    # close figure when code is running on interactive notebook
+    if video and displayer.notebook:
+        displayer.clear_output()
+    
+    # prepare and return output
+    returned_alpha = best_alpha if return_best and best_alpha is not None else alpha
+    out = {
+        'alpha': returned_alpha,
+        'last_alpha': alpha,
+        'eta': eta,
+        'E': E,
+        'inner_iter_count': inner_iter_count,
+        'stepsize_history': stepsize_history,
+        'restart_count': restart_count,
+        'best_iteration': best_iteration,
+        'best_energy': best_energy,
+    }
+    
+    return out
+
 def _check_nd_inputs_(is_monosrc, backend, y=None, lbda=None, A=None,
                       adjA=None, LA=None, init=None, gradf=None,
                       Lf=None, grad=None, div=None, Lgrad=None,
