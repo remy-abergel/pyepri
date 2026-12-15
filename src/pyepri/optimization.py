@@ -940,10 +940,10 @@ def tvsolver_cp2016_multisrc(init, gradf, Lf, lbda, grad, div, Lgrad,
     return out
 
 def mm_solver(alpha, grad_surrogate, update_eta, update_stepsize,
-              backend=None, nitermax_outer=100, nitermax_inner=2000,
-              nitermin_inner=10, tol_outer=1e-3, tol_inner=5e-2,
-              displayer=None, Ndisplay=10, evalE=None, verbose=False,
-              video=False, positivity=False, restart=True,
+              positivity=False, backend=None, nitermax_outer=100,
+              nitermax_inner=2000, nitermin_inner=10, tol_outer=1e-3,
+              tol_inner=5e-2, evalE=None, verbose=False, video=False,
+              displayer=None, Ndisplay=10, restart=True,
               return_best=True, msg=None, notest=False):
     r"""Generic Majorize-Minimize solver.
     
@@ -958,8 +958,8 @@ def mm_solver(alpha, grad_surrogate, update_eta, update_stepsize,
     and the latent variable α. More precisely, the MM scheme iterates,
     for k ≥ 0,
     
-    + ηᵏ⁺¹ ∈ argmin_{η} S(αᵏ, η)
-    + αᵏ⁺¹ ∈ argmin_{α} S(α, ηᵏ⁺¹)
+    + ηᵏ⁺¹ ∈ argmin_η S(αᵏ, η)
+    + αᵏ⁺¹ ∈ argmin_α S(α, ηᵏ⁺¹)
     
     By construction, the MM scheme ensures E(αᵏ⁺¹) ≤ E(αᵏ). In this
     implementation, the anchor variable ηᵏ⁺¹ is computed according to
@@ -972,7 +972,7 @@ def mm_solver(alpha, grad_surrogate, update_eta, update_stepsize,
     Parameters
     ----------
     
-    alpha : array_like (with type `backend.cls`)    
+    alpha : array_like (with type `backend.cls`)
         Input mono or multidimensional signal. Initial value (α⁰) for
         the latent variable.
     
@@ -982,19 +982,29 @@ def mm_solver(alpha, grad_surrogate, update_eta, update_stepsize,
         point (α, η).
     
     update_eta : <class 'function'>
-        Function with prototype ``ηᵏ⁺¹ = updata_eta(αᵏ)`` that returns
-        ηᵏ⁺¹ ∈ argmin_{η} S(αᵏ, η). This function is used to perform
+        Function with prototype ``ηᵏ⁺¹ = update_eta(αᵏ)`` that returns
+        ηᵏ⁺¹ ∈ argmin_η S(αᵏ, η). This function is used to perform
         the anchor variable update in the MM scheme.
     
-    update_stepsize : <class 'function'>    
-        Function with prototype ``s = updata_eta(αᵏ)`` that returns a
-        float number ``s`` used as initial stepsize for the gradient
-        descent algorithm in charge of the computation of αᵏ⁺¹ ∈
-        argmin_{α} S(α, ηᵏ⁺¹) in the latent variable update step of
-        the MM scheme.
+    update_stepsize : <class 'function'>
+        Function with prototype ``step = updata_eta(αᵏ)`` that returns
+        a float number ``step`` used as initial stepsize for the
+        gradient descent algorithm in charge of the computation of
+        αᵏ⁺¹ ∈ argmin_α S(α, ηᵏ⁺¹) in the latent variable update step
+        of the MM scheme.
         
         TODO --> il faudra mettre une fonction de alpha et eta (pas de
         raison de ne mettre que eta)
+    
+    positivity : bool, optional
+        Enable or disable posivity constraint. When enabled, the
+        minimization of E is performed under the constraint α ≥ 0. The
+        latent variable update step of the scheme is replaced by
+        
+        αᵏ⁺¹ ∈ argmin_{α ≥ 0} S(α, ηᵏ⁺¹)
+        
+        and αᵏ⁺¹ is computed using a projected gradient descent
+        algorithm (instead of a standard gradient descent algorithm).
     
     backend : <class 'pyepri.backends.Backend'> or None, optional
         A numpy, cupy or torch backend (see :py:mod:`pyepri.backends`
@@ -1003,11 +1013,11 @@ def mm_solver(alpha, grad_surrogate, update_eta, update_stepsize,
         When backend is None, a default backend is inferred from input
         ``alpha``.
     
-    nitermax_outer : int, optional    
+    nitermax_outer : int, optional
         Maximum number of "outer" iterations. The MM scheme stops when
         ``k=nitermax_outer`` is reached.
     
-    nitermax_inner : int, optional    
+    nitermax_inner : int, optional
         Maximum number of "inner" iterations. At each "outer"
         iteration ``k`` of the MM scheme, perform at most
         ``nitermax_inner`` iterations of the gradient descent used to
@@ -1020,51 +1030,63 @@ def mm_solver(alpha, grad_surrogate, update_eta, update_stepsize,
         compute the latent variable αᵏ⁺¹.
     
     tol_outer : float, optional
-        TODO
+        The MM scheme stops when the (l2 averaged) relative error
+        between αᵏ⁺¹ and αᵏ falls below ``tol_outer``.
     
     tol_inner : float, optional
-        TODO
+        Tolerance ``tol_inner`` for the inner iterations computing
+        αᵏ⁺¹. The gradient descent stops when the relative error
+        between the gradient mapping at the first and at the current
+        inner iteration falls below ``tol_inner``.
     
-    displayer : <class 'pyepri.displayers.Displayer'>, optional    
+    evalE : <class 'function'>
+        A function with prototype ``e = evalE(α)`` that returns the
+        value of the cost (or energy) function at point α.
+    
+    verbose : bool, optional
+        Enable or disable verbose mode. When enabled, details about
+        the progress of the MM scheme are printed to the console
+        (iteration index, cost function value at the current iterate
+        when available, etc.).
+    
+    video : bool, optional
+        Enable or disable video mode.
+    
+    displayer : <class 'pyepri.displayers.Displayer'>, optional
         When video is True, the attribute ``displayer.init_display``
         and ``displayer.update_display`` will be used to display the
-        latent array_like ``alpha`` along the iteration ``k`` of the
-        MM scheme.
-    
+        latent array_like αᵏ along the iteration k of the MM scheme.
+        
         When not given (``displayer=None``), a default displayer will
         be instantiated (supported signals are 2D, 3D or 4D
         array_like). In this situation, the appropriate signal
-        displayer is inferred from ``alpha`` (see
+        displayer is inferred from input ``alpha`` (see
         :py:mod:`pyepri.displayers` documentation for more details).
     
-    Ndisplay : int, optional    
-        Can be used to limit energy evaluation (when ``evalE`` is
-        given), image display (when video mode is enabled), and
-        verbose mode to the outer iteration indexes ``k`` that are
-        multiples of Ndisplay (useful to speed-up the process).
+    Ndisplay : int, optional
+        When provided, limits energy evaluation (if ``evalE`` is
+        given), image display (if video mode is enabled), and verbose
+        output to the "total" iteration indexes that are multiples of
+        ``Ndisplay``, which speeds up the overall process.
     
-    evalE :
-        TODO 
-    
-    verbose : bool, optional
-        TODO
-    
-    video : bool, optional
-        TODO
-    
-    positivity : bool, optional
-        TODO
+    msg : None or <class 'function'>, optional
+        When given, function with prototype ``m = msg(α)`` that
+        returns a string from a latent variable α. This string is
+        added to the messages printed to the console (when verbose
+        mode is enabled) and/or to the displayed figure (when video
+        mode is enabled), to provide user-customized information.
     
     restart : bool, optional
-        TODO
+        Enable or disable the restart strategy for the Nesterov
+        acceleration used in the gradient descent that computes αᵏ⁺¹.
     
     return_best : bool, optional
-        TODO
-    
-    msg : TODO
+        When enabled, and if ``evalE`` is provided, the returned
+        latent variable α is the one with the lowest energy among all
+        iterates αᵏ for which the energy was evaluated.
     
     notest : bool, optional
-        TODO    
+        Enable or disable consistency checks.
     
     
     Returns
@@ -1072,16 +1094,25 @@ def mm_solver(alpha, grad_surrogate, update_eta, update_stepsize,
     
     out: dict
         A dictionary with content described below.
-            
-        + ``out['alpha']`` : TODO 
-        + ``out['last_alpha']`` : TODO
-        + ``out['eta']`` : TODO 
-        + ``out['E']`` : TODO
-        + ``out['inner_iter_count']`` : TODO
-        + ``out['stepsize_history']`` : TODO
-        + ``out['restart_count']`` : TODO
-        + ``out['best_iteration']`` : TODO
-        + ``out['best_energy']`` : TODO
+        
+        + ``out['alpha']`` : array_like (with type `backend.cls`)
+          corresponding to the ouput latent variable αᵏ returned by
+          the MM scheme.
+        
+        + ``out['E']`` : one-dimensional array_like (with type
+          `backend.cls`) or None. Contains the cost function values
+          evaluated during the MM iterations, or None if ``evalE`` was
+          not given.
+        
+        + ``out['inner_iter_count']`` : one-dimensional array_like
+          such that ``out['inner_iter_count'][k]`` contains the number
+          of inner gradient descent iterations performed to evaluate
+          αᵏ⁺¹ ∈ argmin_α S(α, ηᵏ⁺¹) during the "outer" iteration k of
+          the MM scheme.
+        
+        + ``out['best_iteration']`` : total iteration index
+          corresponding to the lowest energy among all iterates for
+          which the energy was evaluated.
     
     """
     
@@ -1103,12 +1134,10 @@ def mm_solver(alpha, grad_surrogate, update_eta, update_stepsize,
         E[0] = fid + reg
         best_energy = fid + reg
         best_alpha = backend.copy(alpha)
-        best_iteration = 0        
     else:
         E = None
         best_energy = math.inf
         best_alpha = None
-        best_iteration = 0
     restart_count = 0
     
     # deal with verbose mode
@@ -1135,7 +1164,6 @@ def mm_solver(alpha, grad_surrogate, update_eta, update_stepsize,
     # outer iterations
     iter_outer = iter_total = 0
     inner_iter_count = backend.zeros(1 + nitermax_outer, dtype='int32')
-    stepsize_history = backend.zeros(1 + nitermax, dtype=dtype)
     alphasquare = deltasquare = 0.
     stop = iter_outer >= nitermax_outer
     while not stop:
@@ -1199,7 +1227,6 @@ def mm_solver(alpha, grad_surrogate, update_eta, update_stepsize,
                 if return_best and energy < best_energy:
                     best_energy = energy
                     best_alpha = backend.copy(alpha)
-                    best_iteration = iter_total
             
             # deal with verbose and video modes
             if (verbose or video) and 0 == iter_total % Ndisplay:
@@ -1227,7 +1254,6 @@ def mm_solver(alpha, grad_surrogate, update_eta, update_stepsize,
         inner_iter_count[iter_outer] = iter_inner
         
         # keep track of stepsize evolution
-        stepsize_history[iter_outer] = step
         
         # update outer loop stopping criterion
         iter_outer += 1
@@ -1240,7 +1266,6 @@ def mm_solver(alpha, grad_surrogate, update_eta, update_stepsize,
             if E is not None:
                 E = E[0:iter_total//Ndisplay+1]
             inner_iter_count = inner_iter_count[0:iter_outer]
-            stepsize_history = stepsize_history[0:iter_total//Ndisplay+1]
             stop = stop_inner = True
             break
     
@@ -1252,14 +1277,8 @@ def mm_solver(alpha, grad_surrogate, update_eta, update_stepsize,
     returned_alpha = best_alpha if return_best and best_alpha is not None else alpha
     out = {
         'alpha': returned_alpha,
-        'last_alpha': alpha,
-        'eta': eta,
         'E': E,
         'inner_iter_count': inner_iter_count,
-        'stepsize_history': stepsize_history,
-        'restart_count': restart_count,
-        'best_iteration': best_iteration,
-        'best_energy': best_energy,
     }
     
     return out
