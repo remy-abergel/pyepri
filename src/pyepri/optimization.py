@@ -945,8 +945,119 @@ def mm_solver(alpha, grad_surrogate, update_eta, update_stepsize,
               displayer=None, Ndisplay=10, evalE=None, verbose=False,
               video=False, positivity=False, restart=True,
               return_best=True, msg=None, notest=False):
+    r"""Generic Majorize-Minimize solver for inverse problems with lp-norm regularization.
     
-    """TODO header"""
+    Compute a (possibly local) minimizer of an implicitly defined cost
+    function :math:`E` using a majorize-minimize (MM) scheme. The
+    scheme relies on a surrogate function :math:`S` of two variables
+    :math:`(\alpha,\eta)` that satisfies
+    
+    .. math::
+        \forall (\alpha, \eta),\quad S(\alpha,\eta) \geq E(\alpha)
+        \quad \text{and} \quad
+        \forall \alpha,\quad E(\alpha) = \min_{\eta} S(\alpha, \eta)
+    
+    The majorize minimize scheme consists alternating the minimization
+    of the surrogate function :math:`S` with respect to the anchor
+    variable :math:`\eta` and the latent variable :math:`\alpha`. More
+    precisely, the MM scheme iterates, for :math:`k \geq 0`,
+    
+    .. math::
+        \left\{\begin{array}{cl}
+        \eta^{(k+1)}   &\in \operatorname*{argmin}_{\eta} S(\alpha^{(k)},\eta) \\
+        \alpha^{(k+1)} &\in \operatorname*{argmin}_{\alpha} S(u,\eta^{k+1})
+        \end{array}\right.
+    
+    By construction, the MM scheme ensures :math:`E(\alpha^{k+1}) \leq
+    E(\alpha^{(k)})`. This implementations assumes a closed form for
+    the anchor variable update (:math:`\eta`) and adresses the update
+    of the latent variable (:math:`\alpha`) using a gradient descent
+    algorithm with Nesterov acceleration
+    :cite:p:`10.1007/978-1-4419-8853-9` and gradient mapping based
+    stopping criterion :cite:p:`10.1007/s10208-013-9150-3`.
+
+
+    Compute a (possibly local) minimizer of a cost E(α) using an MM
+    scheme built on a surrogate S(α, η) satisfying, ∀(α, η),
+    S(α, η) ≥ E(α) and E(α) = min_η S(α, η).
+    
+    The majorize minimize scheme consists alternating the minimization
+    of the surrogate function S with respect to the anchor variable η
+    and the latent variable α. More precisely, the MM scheme iterates,
+    for k ≥ 0,
+    
+    + ηᵏ⁺¹ ∈ argmin_{η} S(αᵏ, η)
+    + αᵏ⁺¹ ∈ argmin_{α} S(α, ηᵏ⁺¹)
+    
+    By construction, the MM scheme ensures E(αᵏ⁺¹) ≤ E(αᵏ). In this
+    implementation, the anchor variable ηᵏ⁺¹ is computed according to
+    the input function provided by the user. The latent variable αᵏ⁺¹
+    is computed using a gradient descent algorithm with Nesterov
+    acceleration :cite:p:`10.1007/978-1-4419-8853-9` and gradient
+    mapping based stopping criterion
+    :cite:p:`10.1007/s10208-013-9150-3`.
+    
+    Parameters
+    ----------
+    
+    alpha :
+    
+    grad_surrogate :
+    
+    update_eta :
+    
+    update_stepsize :
+    
+    backend :
+    
+    nitermax_outer :
+    
+    nitermax_inner :
+    
+    nitermin_inner :
+    
+    tol_outer :
+    
+    tol_inner :
+    
+    displayer :
+    
+    Ndisplay :
+    
+    evalE :
+    
+    verbose :
+    
+    video :
+    
+    positivity :
+    
+    restart :
+    
+    return_best :
+    
+    msg :
+    
+    notest :
+    
+    
+    Returns
+    -------
+    
+    out: dict
+        A dictionary with content described below.
+        
+        + ``out['alpha']`` : 
+        + ``out['last_alpha']`` :
+        + ``out['eta']`` :
+        + ``out['E']`` :
+        + ``out['inner_iter_count']`` :
+        + ``out['stepsize_history']`` :
+        + ``out['restart_count']`` :
+        + ``out['best_iteration']`` :
+        + ``out['best_energy']`` :
+
+    """
     
     # backend inference (if necessary)
     if backend is None:
