@@ -945,43 +945,15 @@ def mm_solver(alpha, grad_surrogate, update_eta, update_stepsize,
               displayer=None, Ndisplay=10, evalE=None, verbose=False,
               video=False, positivity=False, restart=True,
               return_best=True, msg=None, notest=False):
-    r"""Generic Majorize-Minimize solver for inverse problems with lp-norm regularization.
+    r"""Generic Majorize-Minimize solver.
     
-    Compute a (possibly local) minimizer of an implicitly defined cost
-    function :math:`E` using a majorize-minimize (MM) scheme. The
-    scheme relies on a surrogate function :math:`S` of two variables
-    :math:`(\alpha,\eta)` that satisfies
-    
-    .. math::
-        \forall (\alpha, \eta),\quad S(\alpha,\eta) \geq E(\alpha)
-        \quad \text{and} \quad
-        \forall \alpha,\quad E(\alpha) = \min_{\eta} S(\alpha, \eta)
-    
-    The majorize minimize scheme consists alternating the minimization
-    of the surrogate function :math:`S` with respect to the anchor
-    variable :math:`\eta` and the latent variable :math:`\alpha`. More
-    precisely, the MM scheme iterates, for :math:`k \geq 0`,
-    
-    .. math::
-        \left\{\begin{array}{cl}
-        \eta^{(k+1)}   &\in \operatorname*{argmin}_{\eta} S(\alpha^{(k)},\eta) \\
-        \alpha^{(k+1)} &\in \operatorname*{argmin}_{\alpha} S(u,\eta^{k+1})
-        \end{array}\right.
-    
-    By construction, the MM scheme ensures :math:`E(\alpha^{k+1}) \leq
-    E(\alpha^{(k)})`. This implementations assumes a closed form for
-    the anchor variable update (:math:`\eta`) and adresses the update
-    of the latent variable (:math:`\alpha`) using a gradient descent
-    algorithm with Nesterov acceleration
-    :cite:p:`10.1007/978-1-4419-8853-9` and gradient mapping based
-    stopping criterion :cite:p:`10.1007/s10208-013-9150-3`.
-
-
     Compute a (possibly local) minimizer of a cost E(α) using an MM
-    scheme built on a surrogate S(α, η) satisfying, ∀(α, η),
-    S(α, η) ≥ E(α) and E(α) = min_η S(α, η).
+    scheme built on a surrogate S(α, η) satisfying,
     
-    The majorize minimize scheme consists alternating the minimization
+    + ∀α, E(α) = min_η S(α, η) and
+    + ∀(α, η), S(α, η) ≥ E(α)
+    
+    The majorize minimize scheme alternates between the minimization
     of the surrogate function S with respect to the anchor variable η
     and the latent variable α. More precisely, the MM scheme iterates,
     for k ≥ 0,
@@ -1000,45 +972,99 @@ def mm_solver(alpha, grad_surrogate, update_eta, update_stepsize,
     Parameters
     ----------
     
-    alpha :
+    alpha : array_like (with type `backend.cls`)    
+        Input mono or multidimensional signal. Initial value (α⁰) for
+        the latent variable.
     
-    grad_surrogate :
+    grad_surrogate : <class 'function'>
+        Function with prototype ``g = grad_surrogate(α, η)``
+        that returns the gradient of the surrogate function (S) at
+        point (α, η).
     
-    update_eta :
+    update_eta : <class 'function'>
+        Function with prototype ``ηᵏ⁺¹ = updata_eta(αᵏ)`` that returns
+        ηᵏ⁺¹ ∈ argmin_{η} S(αᵏ, η). This function is used to perform
+        the anchor variable update in the MM scheme.
     
-    update_stepsize :
+    update_stepsize : <class 'function'>    
+        Function with prototype ``s = updata_eta(αᵏ)`` that returns a
+        float number ``s`` used as initial stepsize for the gradient
+        descent algorithm in charge of the computation of αᵏ⁺¹ ∈
+        argmin_{α} S(α, ηᵏ⁺¹) in the latent variable update step of
+        the MM scheme.
+        
+        TODO --> il faudra mettre une fonction de alpha et eta (pas de
+        raison de ne mettre que eta)
     
-    backend :
+    backend : <class 'pyepri.backends.Backend'> or None, optional
+        A numpy, cupy or torch backend (see :py:mod:`pyepri.backends`
+        module).
+        
+        When backend is None, a default backend is inferred from input
+        ``alpha``.
     
-    nitermax_outer :
+    nitermax_outer : int, optional    
+        Maximum number of "outer" iterations. The MM scheme stops when
+        ``k=nitermax_outer`` is reached.
     
-    nitermax_inner :
+    nitermax_inner : int, optional    
+        Maximum number of "inner" iterations. At each "outer"
+        iteration ``k`` of the MM scheme, perform at most
+        ``nitermax_inner`` iterations of the gradient descent used to
+        compute the latent variable αᵏ⁺¹.
     
-    nitermin_inner :
+    nitermin_inner : int, optional
+        Minimum number of "inner" iterations. At each "outer"
+        iteration ``k`` of the MM scheme, perform at least
+        ``nitermin_inner`` iterations of the gradient descent used to
+        compute the latent variable αᵏ⁺¹.
     
-    tol_outer :
+    tol_outer : float, optional
+        TODO
     
-    tol_inner :
+    tol_inner : float, optional
+        TODO
     
-    displayer :
+    displayer : <class 'pyepri.displayers.Displayer'>, optional    
+        When video is True, the attribute ``displayer.init_display``
+        and ``displayer.update_display`` will be used to display the
+        latent array_like ``alpha`` along the iteration ``k`` of the
+        MM scheme.
     
-    Ndisplay :
+        When not given (``displayer=None``), a default displayer will
+        be instantiated (supported signals are 2D, 3D or 4D
+        array_like). In this situation, the appropriate signal
+        displayer is inferred from ``alpha`` (see
+        :py:mod:`pyepri.displayers` documentation for more details).
+    
+    Ndisplay : int, optional    
+        Can be used to limit energy evaluation (when ``evalE`` is
+        given), image display (when video mode is enabled), and
+        verbose mode to the outer iteration indexes ``k`` that are
+        multiples of Ndisplay (useful to speed-up the process).
     
     evalE :
+        TODO 
     
-    verbose :
+    verbose : bool, optional
+        TODO
     
-    video :
+    video : bool, optional
+        TODO
     
-    positivity :
+    positivity : bool, optional
+        TODO
     
-    restart :
+    restart : bool, optional
+        TODO
     
-    return_best :
+    return_best : bool, optional
+        TODO
     
-    msg :
+    msg : TODO
     
-    notest :
+    notest : bool, optional
+        TODO    
     
     
     Returns
@@ -1046,22 +1072,22 @@ def mm_solver(alpha, grad_surrogate, update_eta, update_stepsize,
     
     out: dict
         A dictionary with content described below.
-        
-        + ``out['alpha']`` : 
-        + ``out['last_alpha']`` :
-        + ``out['eta']`` :
-        + ``out['E']`` :
-        + ``out['inner_iter_count']`` :
-        + ``out['stepsize_history']`` :
-        + ``out['restart_count']`` :
-        + ``out['best_iteration']`` :
-        + ``out['best_energy']`` :
-
+            
+        + ``out['alpha']`` : TODO 
+        + ``out['last_alpha']`` : TODO
+        + ``out['eta']`` : TODO 
+        + ``out['E']`` : TODO
+        + ``out['inner_iter_count']`` : TODO
+        + ``out['stepsize_history']`` : TODO
+        + ``out['restart_count']`` : TODO
+        + ``out['best_iteration']`` : TODO
+        + ``out['best_energy']`` : TODO
+    
     """
     
     # backend inference (if necessary)
     if backend is None:
-        backend = checks._backend_inference_(alpha=alpha, eta=eta)
+        backend = checks._backend_inference_(alpha=alpha)
     
     # consistency checks
     # TODO
