@@ -1121,7 +1121,20 @@ def mm_solver(alpha, grad_surrogate, update_eta, update_stepsize,
         backend = checks._backend_inference_(alpha=alpha)
     
     # consistency checks
-    # TODO
+    if not notest: 
+        _check_nd_inputs_(False, backend, alpha=alpha,
+                          grad_surrogate=grad_surrogate,
+                          update_eta=update_eta,
+                          update_stepsize=update_stepsize,
+                          positivity=positivity,
+                          nitermax_outer=nitermax_outer,
+                          nitermax_inner=nitermax_inner,
+                          nitermin_inner=nitermin_inner,
+                          tol_outer=tol_outer, tol_inner=tol_inner,
+                          verbose=verbose, video=video,
+                          displayer=displayer, Ndisplay=Ndisplay,
+                          restart=restart, return_best=return_best,
+                          msg=msg, evalE=evalE)
     
     # retrieve data type in str format
     dtype = backend.lib_to_str_dtypes[alpha.dtype]
@@ -1253,8 +1266,6 @@ def mm_solver(alpha, grad_surrogate, update_eta, update_stepsize,
         # keep track of inner iterations count
         inner_iter_count[iter_outer] = iter_inner
         
-        # keep track of stepsize evolution
-        
         # update outer loop stopping criterion
         iter_outer += 1
         deltasquare = ((alpha - alpha_start)**2).sum().item()
@@ -1289,12 +1300,17 @@ def _check_nd_inputs_(is_monosrc, backend, y=None, lbda=None, A=None,
                       tol=None, nitermax=None, gain=None,
                       verbose=None, video=None, displayer=None,
                       Ndisplay=None, eval_energy=None, evalE=None,
-                      positivity=None, mask=None):
+                      positivity=None, mask=None, alpha=None,
+                      grad_surrogate=None, update_eta=None,
+                      update_stepsize=None, nitermax_outer=None,
+                      nitermax_inner=None, nitermin_inner=None,
+                      tol_outer=None, tol_inner=None, restart=None,
+                      return_best=None, msg=None):
     """Factorized consistency checks for functions in the :py:mod:`pyepri.optimization` submodule."""
     
     # check backend consistency
     if is_monosrc:
-        checks._check_backend_(backend, y=y, init=init, mask=mask)
+        checks._check_backend_(backend, y=y, init=init, mask=mask, alpha=alpha)
     else:
         checks._check_seq_(t=backend.cls, allow_array_like=True, init=init)
     
@@ -1328,11 +1344,18 @@ def _check_nd_inputs_(is_monosrc, backend, y=None, lbda=None, A=None,
             "Parameter `gain` must be a positive float scalar number (int is also tolerated)."
         )
     
-    # A, adjA, grad, div, gradf: must be some functions
-    checks._check_type_(types.FunctionType, A=A, adjA=adjA, grad=grad, div=div, gradf=gradf, evalE=evalE)
+    # A, adjA, grad, div, gradf, grad_surrogate, update_eta,
+    # update_stepsize, msg: must be callable
+    checks._check_type_(types.FunctionType, A=A, adjA=adjA, grad=grad,
+                        div=div, gradf=gradf, evalE=evalE,
+                        grad_surrogate=grad_surrogate,
+                        update_eta=update_eta,
+                        update_stepsize=update_stepsize, msg=msg)
     
-    # verbose, video, positivity: must be bool
-    checks._check_type_(bool, verbose=verbose, video=video, positivity=positivity)
+    # verbose, video, positivity, restart, return_best: must be bool
+    checks._check_type_(bool, verbose=verbose, video=video,
+                        positivity=positivity, restart=restar,
+                        return_best=return_best)
     
     # nitermax: must be a nonnegative integer
     if not math.isinf(nitermax) and ((not isinstance(nitermax, int)) or nitermax < 0):
@@ -1340,7 +1363,7 @@ def _check_nd_inputs_(is_monosrc, backend, y=None, lbda=None, A=None,
             "Parameter `nitermax` must be a nonnegative int scalar number."
         )
     needE = evalE or eval_energy
-    if needE and math.isinf(nitermax):
+    if needE and nitermax is not None and math.isinf(nitermax):
         raise RuntimeError(            
             "Parameter `nitermax` must be finite when energy computation is required."
         )
@@ -1359,5 +1382,35 @@ def _check_nd_inputs_(is_monosrc, backend, y=None, lbda=None, A=None,
             )
     
     # TODO: add checks for p_init, ubar_init, etc
+    
+    # nitermax_outer: must be a nonnegative integer
+    if (not isinstance(nitermax_outer, int)) or (nitermax_outer < 0):
+        raise RuntimeError(            
+            "Parameter `nitermax_outer` must be a nonnegative int scalar number."
+        )
+    
+    # nitermax_inner: must be a nonnegative integer
+    if (not isinstance(nitermax_inner, int)) or (nitermax_inner < 0):
+        raise RuntimeError(            
+            "Parameter `nitermax_inner` must be a nonnegative int scalar number."
+        )
+    
+    # nitermin_inner: must be a nonnegative integer
+    if (not isinstance(nitermin_outer, int)) or (nitermin_outer < 0):
+        raise RuntimeError(            
+            "Parameter `nitermin_inner` must be a nonnegative int scalar number."
+        )
+    
+    # tol_outer: must be a float
+    if not isinstance(tol_outer, (float, int)):
+        raise RuntimeError(            
+            "Parameter `tol_outer` must be a float scalar number (int is also tolerated)."
+        )
+    
+    # tol_inner: must be a float
+    if not isinstance(tol_inner, (float, int)):
+        raise RuntimeError(            
+            "Parameter `tol_inner` must be a float scalar number (int is also tolerated)."
+        )
     
     return True
