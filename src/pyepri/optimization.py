@@ -986,15 +986,12 @@ def mm_solver(alpha, grad_surrogate, update_eta, update_stepsize,
         ηᵏ⁺¹ ∈ argmin_η S(αᵏ, η). This function is used to perform
         the anchor variable update in the MM scheme.
     
-    update_stepsize : <class 'function'>
-        Function with prototype ``step = updata_eta(αᵏ)`` that returns
-        a float number ``step`` used as initial stepsize for the
-        gradient descent algorithm in charge of the computation of
+    update_stepsize : <class 'function'>    
+        Function with prototype ``step = updata_eta(αᵏ, ηᵏ⁺¹)`` that
+        returns a float number ``step`` used as initial stepsize for
+        the gradient descent algorithm in charge of the computation of
         αᵏ⁺¹ ∈ argmin_α S(α, ηᵏ⁺¹) in the latent variable update step
         of the MM scheme.
-        
-        TODO --> il faudra mettre une fonction de alpha et eta (pas de
-        raison de ne mettre que eta)
     
     positivity : bool, optional
         Enable or disable posivity constraint. When enabled, the
@@ -1113,7 +1110,7 @@ def mm_solver(alpha, grad_surrogate, update_eta, update_stepsize,
         + ``out['best_iteration']`` : total iteration index
           corresponding to the lowest energy among all iterates for
           which the energy was evaluated.
-    
+
     """
     
     # backend inference (if necessary)
@@ -1185,7 +1182,7 @@ def mm_solver(alpha, grad_surrogate, update_eta, update_stepsize,
         eta = update_eta(alpha)
         
         # update gradient stepsize parameter
-        step = update_stepsize(eta)
+        step = update_stepsize(alpha, eta)
         
         # perform inner iterations
         t = 1.
