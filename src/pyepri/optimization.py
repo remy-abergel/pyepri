@@ -939,18 +939,375 @@ def tvsolver_cp2016_multisrc(init, gradf, Lf, lbda, grad, div, Lgrad,
     
     return out
 
+def mm_solver(alpha, grad_surrogate, update_eta, update_stepsize,
+              positivity=False, backend=None, nitermax_outer=100,
+              nitermax_inner=2000, nitermin_inner=10, tol_outer=1e-3,
+              tol_inner=5e-2, evalE=None, verbose=False, video=False,
+              displayer=None, Ndisplay=10, restart=True,
+              return_best=True, msg=None, notest=False):
+    r"""Generic Majorize-Minimize solver.
+    
+    Compute a (possibly local) minimizer of a cost E(α) using an MM
+    scheme built on a surrogate S(α, η) satisfying,
+    
+    + ∀α, E(α) = min_η S(α, η) and
+    + ∀(α, η), S(α, η) ≥ E(α)
+    
+    The majorize minimize scheme alternates between the minimization
+    of the surrogate function S with respect to the anchor variable η
+    and the latent variable α. More precisely, the MM scheme iterates,
+    for k ≥ 0,
+    
+    + ηᵏ⁺¹ ∈ argmin_η S(αᵏ, η)
+    + αᵏ⁺¹ ∈ argmin_α S(α, ηᵏ⁺¹)
+    
+    By construction, the MM scheme ensures E(αᵏ⁺¹) ≤ E(αᵏ). In this
+    implementation, the anchor variable ηᵏ⁺¹ is computed according to
+    the input function provided by the user. The latent variable αᵏ⁺¹
+    is computed using a gradient descent algorithm with Nesterov
+    acceleration :cite:p:`10.1007/978-1-4419-8853-9` and gradient
+    mapping based stopping criterion
+    :cite:p:`10.1007/s10208-013-9150-3`.
+    
+    Parameters
+    ----------
+    
+    alpha : array_like (with type `backend.cls`)
+        Input mono or multidimensional signal. Initial value (α⁰) for
+        the latent variable.
+    
+    grad_surrogate : <class 'function'>
+        Function with prototype ``g = grad_surrogate(α, η)``
+        that returns the gradient of the surrogate function (S) at
+        point (α, η).
+    
+    update_eta : <class 'function'>
+        Function with prototype ``ηᵏ⁺¹ = update_eta(αᵏ)`` that returns
+        ηᵏ⁺¹ ∈ argmin_η S(αᵏ, η). This function is used to perform
+        the anchor variable update in the MM scheme.
+    
+    update_stepsize : <class 'function'>    
+        Function with prototype ``step = updata_eta(αᵏ, ηᵏ⁺¹)`` that
+        returns a float number ``step`` used as initial stepsize for
+        the gradient descent algorithm in charge of the computation of
+        αᵏ⁺¹ ∈ argmin_α S(α, ηᵏ⁺¹) in the latent variable update step
+        of the MM scheme.
+    
+    positivity : bool, optional
+        Enable or disable posivity constraint. When enabled, the
+        minimization of E is performed under the constraint α ≥ 0. The
+        latent variable update step of the scheme is replaced by
+        
+        αᵏ⁺¹ ∈ argmin_{α ≥ 0} S(α, ηᵏ⁺¹)
+        
+        and αᵏ⁺¹ is computed using a projected gradient descent
+        algorithm (instead of a standard gradient descent algorithm).
+    
+    backend : <class 'pyepri.backends.Backend'> or None, optional
+        A numpy, cupy or torch backend (see :py:mod:`pyepri.backends`
+        module).
+        
+        When backend is None, a default backend is inferred from input
+        ``alpha``.
+    
+    nitermax_outer : int, optional
+        Maximum number of "outer" iterations. The MM scheme stops when
+        ``k=nitermax_outer`` is reached.
+    
+    nitermax_inner : int, optional
+        Maximum number of "inner" iterations. At each "outer"
+        iteration ``k`` of the MM scheme, perform at most
+        ``nitermax_inner`` iterations of the gradient descent used to
+        compute the latent variable αᵏ⁺¹.
+    
+    nitermin_inner : int, optional
+        Minimum number of "inner" iterations. At each "outer"
+        iteration ``k`` of the MM scheme, perform at least
+        ``nitermin_inner`` iterations of the gradient descent used to
+        compute the latent variable αᵏ⁺¹.
+    
+    tol_outer : float, optional
+        The MM scheme stops when the (l2 averaged) relative error
+        between αᵏ⁺¹ and αᵏ falls below ``tol_outer``.
+    
+    tol_inner : float, optional
+        Tolerance ``tol_inner`` for the inner iterations computing
+        αᵏ⁺¹. The gradient descent stops when the relative error
+        between the gradient mapping at the first and at the current
+        inner iteration falls below ``tol_inner``.
+    
+    evalE : <class 'function'>
+        A function with prototype ``e = evalE(α)`` that returns the
+        value of the cost (or energy) function at point α.
+    
+    verbose : bool, optional
+        Enable or disable verbose mode. When enabled, details about
+        the progress of the MM scheme are printed to the console
+        (iteration index, cost function value at the current iterate
+        when available, etc.).
+    
+    video : bool, optional
+        Enable or disable video mode.
+    
+    displayer : <class 'pyepri.displayers.Displayer'>, optional
+        When video is True, the attribute ``displayer.init_display``
+        and ``displayer.update_display`` will be used to display the
+        latent array_like αᵏ along the iteration k of the MM scheme.
+        
+        When not given (``displayer=None``), a default displayer will
+        be instantiated (supported signals are 2D, 3D or 4D
+        array_like). In this situation, the appropriate signal
+        displayer is inferred from input ``alpha`` (see
+        :py:mod:`pyepri.displayers` documentation for more details).
+    
+    Ndisplay : int, optional
+        When provided, limits energy evaluation (if ``evalE`` is
+        given), image display (if video mode is enabled), and verbose
+        output to the "total" iteration indexes that are multiples of
+        ``Ndisplay``, which speeds up the overall process.
+    
+    msg : None or <class 'function'>, optional
+        When given, function with prototype ``m = msg(α)`` that
+        returns a string from a latent variable α. This string is
+        added to the messages printed to the console (when verbose
+        mode is enabled) and/or to the displayed figure (when video
+        mode is enabled), to provide user-customized information.
+    
+    restart : bool, optional
+        Enable or disable the restart strategy for the Nesterov
+        acceleration used in the gradient descent that computes αᵏ⁺¹.
+    
+    return_best : bool, optional
+        When enabled, and if ``evalE`` is provided, the returned
+        latent variable α is the one with the lowest energy among all
+        iterates αᵏ for which the energy was evaluated.
+    
+    notest : bool, optional
+        Enable or disable consistency checks.
+    
+    
+    Returns
+    -------
+    
+    out: dict
+        A dictionary with content described below.
+        
+        + ``out['alpha']`` : array_like (with type `backend.cls`)
+          corresponding to the ouput latent variable αᵏ returned by
+          the MM scheme.
+        
+        + ``out['E']`` : one-dimensional array_like (with type
+          `backend.cls`) or None. Contains the cost function values
+          evaluated during the MM iterations, or None if ``evalE`` was
+          not given.
+        
+        + ``out['inner_iter_count']`` : one-dimensional array_like
+          such that ``out['inner_iter_count'][k]`` contains the number
+          of inner gradient descent iterations performed to evaluate
+          αᵏ⁺¹ ∈ argmin_α S(α, ηᵏ⁺¹) during the "outer" iteration k of
+          the MM scheme.
+        
+        + ``out['best_iteration']`` : total iteration index
+          corresponding to the lowest energy among all iterates for
+          which the energy was evaluated.
+
+    """
+    
+    # backend inference (if necessary)
+    if backend is None:
+        backend = checks._backend_inference_(alpha=alpha)
+    
+    # consistency checks
+    if not notest: 
+        _check_nd_inputs_(False, backend, alpha=alpha,
+                          grad_surrogate=grad_surrogate,
+                          update_eta=update_eta,
+                          update_stepsize=update_stepsize,
+                          positivity=positivity,
+                          nitermax_outer=nitermax_outer,
+                          nitermax_inner=nitermax_inner,
+                          nitermin_inner=nitermin_inner,
+                          tol_outer=tol_outer, tol_inner=tol_inner,
+                          verbose=verbose, video=video,
+                          displayer=displayer, Ndisplay=Ndisplay,
+                          restart=restart, return_best=return_best,
+                          msg=msg, evalE=evalE)
+    
+    # retrieve data type in str format
+    dtype = backend.lib_to_str_dtypes[alpha.dtype]
+    
+    # if needed, allocate memory for E and compute E[0]
+    nitermax = nitermax_outer * nitermax_inner
+    if evalE is not None:
+        E = backend.zeros((1+nitermax//Ndisplay,), dtype=dtype)
+        fid, reg = evalE(alpha) # fid = data-fidelity, reg = regularity
+        E[0] = fid + reg
+        best_energy = fid + reg
+        best_alpha = backend.copy(alpha)
+    else:
+        E = None
+        best_energy = math.inf
+        best_alpha = None
+    restart_count = 0
+    
+    # deal with verbose mode
+    if verbose:
+        _msg2_ = f"iteration 0 (outer = 0, inner = 0): rel = (outer = N.A., inner = N.A.)"
+        if evalE is not None:
+            _msg2_ += f", E = {fid:.5e} + {reg:.5e} = {fid + reg:.5e}"
+        if msg is not None:
+            _msg2_ += f", {msg(alpha)}"
+        print(_msg2_)
+    
+    # deal with video mode
+    if video:
+        if displayer is None:
+            displayer = displayers.create(backend.to_numpy(alpha))
+        fg = displayer.init_display(backend.to_numpy(alpha))
+        if evalE is None:
+            _msg1_ = f"iteration 0 : rel = N.A."
+        else:
+            _msg1_ = f"iteration 0 : E = {fid:.5e} + {reg:.5e} = {fid + reg:.5e}"
+        displayer.title(_msg1_)
+        fgnum = displayer.get_number(fg)
+    
+    # outer iterations
+    iter_outer = iter_total = 0
+    inner_iter_count = backend.zeros(1 + nitermax_outer, dtype='int32')
+    alphasquare = deltasquare = 0.
+    stop = iter_outer >= nitermax_outer
+    while not stop:
+        
+        # update eta from alpha
+        eta = update_eta(alpha)
+        
+        # update gradient stepsize parameter
+        step = update_stepsize(alpha, eta)
+        
+        # perform inner iterations
+        t = 1.
+        alpha_start = backend.copy(alpha)
+        alphabar = backend.copy(alpha)
+        iter_inner = 0
+        stop_inner = iter_inner >= nitermax_inner
+        while not stop_inner:
+            
+            # update alphabar 
+            gradsurr = grad_surrogate(alphabar, eta)
+            alpha_next = alphabar - step * gradsurr
+            if positivity:
+                alpha_next = backend.maximum(alpha_next, 0)
+            
+            # compute gradient mapping (needed for inner loop early stopping)
+            Gsquare = ((alphabar - alpha_next)**2).sum().item()
+            if 0 == iter_inner:
+                G0square = Gsquare
+            relsquare = Gsquare / G0square
+            
+            # update alpha (deal with nesterov acceleration & restarting strategy)
+            if restart:
+                restart_score = ((alphabar - alpha_next) * (alpha_next - alpha)).sum().item()
+                if restart_score > 0.0:
+                    restart_count += 1
+                    t = 1.0
+                    alphabar = backend.copy(alpha_next)
+                else:
+                    t_next = .5 * (1. + math.sqrt(1. + 4. * t * t))
+                    alphabar = alpha_next + ((t - 1.) / t_next) * (alpha_next - alpha)
+                    t = t_next
+            else:
+                t_next = .5 * (1. + math.sqrt(1. + 4. * t * t))
+                alphabar = alpha_next + ((t - 1.) / t_next) * (alpha_next - alpha)
+                t = t_next
+            alpha = alpha_next
+            
+            # update iteration counts
+            iter_inner += 1
+            iter_total += 1
+            
+            # check inner stopping criterion
+            test = (iter_inner >= nitermax_inner)
+            stop_inner = test or (iter_inner >= nitermin_inner and Gsquare < tol_inner**2 * G0square)
+            
+            # deal with energy evaluation
+            if evalE is not None and 0 == iter_total % Ndisplay:
+                fid, reg = evalE(alpha)
+                E[iter_total//Ndisplay] = fid + reg
+                energy = fid + reg
+                if return_best and energy < best_energy:
+                    best_energy = energy
+                    best_alpha = backend.copy(alpha)
+            
+            # deal with verbose and video modes
+            if (verbose or video) and 0 == iter_total % Ndisplay:
+                rel_inner = "N.A." if math.isinf(relsquare) else f"{math.sqrt(relsquare):.2e}"
+                rel_outer = "N.A." if alphasquare == 0 else f"{math.sqrt(deltasquare / alphasquare):.2e}"
+                _msg2_ = f"iteration {iter_total} (outer = {iter_outer}, inner = {iter_inner}): rel = (outer = {rel_outer}, inner = {rel_inner})"
+                if evalE is not None:
+                    _msg1_ = f"iteration {iter_total} : E = {fid:.5e} + {reg:.5e} = {fid + reg:.5e}"
+                    _msg2_ += f", E = {fid:.5e} + {reg:.5e} = {fid + reg:.5e}"
+                if msg is not None:
+                    _msg2_ += f", {msg(alpha)}"
+                if verbose:
+                    print(_msg2_)
+                if video and plt.fignum_exists(fgnum):
+                    displayer.update_display(backend.to_numpy(alpha), fg)
+                    displayer.title(_msg1_)
+                    displayer.pause()
+            
+            # deal with window close event
+            if video and not plt.fignum_exists(fgnum):
+                stop = stop_inner = True
+                break
+        
+        # keep track of inner iterations count
+        inner_iter_count[iter_outer] = iter_inner
+        
+        # update outer loop stopping criterion
+        iter_outer += 1
+        deltasquare = ((alpha - alpha_start)**2).sum().item()
+        alphasquare = (alpha_start**2).sum().item()
+        stop = (iter_outer >= nitermax_outer) or (deltasquare < tol_outer**2 * alphasquare)
+        
+        # check outer loop stopping criterion
+        if stop or (video and not plt.fignum_exists(fgnum)):
+            if E is not None:
+                E = E[0:iter_total//Ndisplay+1]
+            inner_iter_count = inner_iter_count[0:iter_outer]
+            stop = stop_inner = True
+            break
+    
+    # close figure when code is running on interactive notebook
+    if video and displayer.notebook:
+        displayer.clear_output()
+    
+    # prepare and return output
+    returned_alpha = best_alpha if return_best and best_alpha is not None else alpha
+    out = {
+        'alpha': returned_alpha,
+        'E': E,
+        'inner_iter_count': inner_iter_count,
+    }
+    
+    return out
+
 def _check_nd_inputs_(is_monosrc, backend, y=None, lbda=None, A=None,
                       adjA=None, LA=None, init=None, gradf=None,
                       Lf=None, grad=None, div=None, Lgrad=None,
                       tol=None, nitermax=None, gain=None,
                       verbose=None, video=None, displayer=None,
                       Ndisplay=None, eval_energy=None, evalE=None,
-                      positivity=None, mask=None):
+                      positivity=None, mask=None, alpha=None,
+                      grad_surrogate=None, update_eta=None,
+                      update_stepsize=None, nitermax_outer=None,
+                      nitermax_inner=None, nitermin_inner=None,
+                      tol_outer=None, tol_inner=None, restart=None,
+                      return_best=None, msg=None):
     """Factorized consistency checks for functions in the :py:mod:`pyepri.optimization` submodule."""
     
     # check backend consistency
     if is_monosrc:
-        checks._check_backend_(backend, y=y, init=init, mask=mask)
+        checks._check_backend_(backend, y=y, init=init, mask=mask, alpha=alpha)
     else:
         checks._check_seq_(t=backend.cls, allow_array_like=True, init=init)
     
@@ -984,11 +1341,18 @@ def _check_nd_inputs_(is_monosrc, backend, y=None, lbda=None, A=None,
             "Parameter `gain` must be a positive float scalar number (int is also tolerated)."
         )
     
-    # A, adjA, grad, div, gradf: must be some functions
-    checks._check_type_(types.FunctionType, A=A, adjA=adjA, grad=grad, div=div, gradf=gradf, evalE=evalE)
+    # A, adjA, grad, div, gradf, grad_surrogate, update_eta,
+    # update_stepsize, msg: must be callable
+    checks._check_type_(types.FunctionType, A=A, adjA=adjA, grad=grad,
+                        div=div, gradf=gradf, evalE=evalE,
+                        grad_surrogate=grad_surrogate,
+                        update_eta=update_eta,
+                        update_stepsize=update_stepsize, msg=msg)
     
-    # verbose, video, positivity: must be bool
-    checks._check_type_(bool, verbose=verbose, video=video, positivity=positivity)
+    # verbose, video, positivity, restart, return_best: must be bool
+    checks._check_type_(bool, verbose=verbose, video=video,
+                        positivity=positivity, restart=restar,
+                        return_best=return_best)
     
     # nitermax: must be a nonnegative integer
     if not math.isinf(nitermax) and ((not isinstance(nitermax, int)) or nitermax < 0):
@@ -996,7 +1360,7 @@ def _check_nd_inputs_(is_monosrc, backend, y=None, lbda=None, A=None,
             "Parameter `nitermax` must be a nonnegative int scalar number."
         )
     needE = evalE or eval_energy
-    if needE and math.isinf(nitermax):
+    if needE and nitermax is not None and math.isinf(nitermax):
         raise RuntimeError(            
             "Parameter `nitermax` must be finite when energy computation is required."
         )
@@ -1015,5 +1379,35 @@ def _check_nd_inputs_(is_monosrc, backend, y=None, lbda=None, A=None,
             )
     
     # TODO: add checks for p_init, ubar_init, etc
+    
+    # nitermax_outer: must be a nonnegative integer
+    if (not isinstance(nitermax_outer, int)) or (nitermax_outer < 0):
+        raise RuntimeError(            
+            "Parameter `nitermax_outer` must be a nonnegative int scalar number."
+        )
+    
+    # nitermax_inner: must be a nonnegative integer
+    if (not isinstance(nitermax_inner, int)) or (nitermax_inner < 0):
+        raise RuntimeError(            
+            "Parameter `nitermax_inner` must be a nonnegative int scalar number."
+        )
+    
+    # nitermin_inner: must be a nonnegative integer
+    if (not isinstance(nitermin_outer, int)) or (nitermin_outer < 0):
+        raise RuntimeError(            
+            "Parameter `nitermin_inner` must be a nonnegative int scalar number."
+        )
+    
+    # tol_outer: must be a float
+    if not isinstance(tol_outer, (float, int)):
+        raise RuntimeError(            
+            "Parameter `tol_outer` must be a float scalar number (int is also tolerated)."
+        )
+    
+    # tol_inner: must be a float
+    if not isinstance(tol_inner, (float, int)):
+        raise RuntimeError(            
+            "Parameter `tol_inner` must be a float scalar number (int is also tolerated)."
+        )
     
     return True
