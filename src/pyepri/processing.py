@@ -1281,6 +1281,187 @@ def eprfbp3d(proj, fgrad, h, B, xgrid, ygrid, zgrid, interp1,
     
     return vol.reshape([len(ygrid), len(xgrid), len(zgrid)])
 
+def lptv_sissi(*, proj, H, B, fgrad, delta, spatial_shape, d, lbda, p,
+               backend=None, alpha_init=None, e=1e-3,
+               lanorm='isotropic', positivity=True,
+               nitermax_outer=1000, nitermax_inner=2000,
+               tol_inner=1e-3, tol_outer=5e-2, eval_energy=False,
+               verbose=False, video=False, displayer=None,
+               Ndisplay=200, eps=1e-5, lipschitz_const="auto",
+               normalize_projections=True, msg=None, notest=False):
+    r"""TODO header"""
+    
+    # backend inference (if necessary)
+    if backend is None:
+        backend = checks._backend_inference_(proj=proj, B=B, fgrad=fgrad, H=H)
+    
+    # consistency checks (TODO)
+    if not notest:
+        pass
+    
+    # deal with projection renormalization
+    if normalize_projections:
+        scale_factor = backend.abs(proj).max().item()
+        proj /= scale_factor
+        cof1 = 1.
+    else:
+        cof1 = backend.abs(proj).max().item()
+        scale_factor = 1.
+    
+    # retrieve dtype
+    dtype = backend.lib_to_str_dtypes[proj.dtype]
+    
+    # retrieve number of spatial dimensions
+    ndim = len(spatial_shape)
+    
+    # compute the phi basis
+    U, S, Vt = backend.svd(H, full_matrices=False)
+    phi_list = [backend.unstack(U[:, :d], dim=1),]
+    
+    # compute the unormalized lambda parameter
+    M = H.shape[1]
+    Nproj = fgrad.shape[1]
+    Nb = len(B)
+    dB = (B[1] - B[0]).item() / Nb
+    cof2 = Nproj / (2. * math.pi**(ndim - 1))
+    cof3 = (delta**(ndim - p)) / (M * dB * p)
+    lbda_unrm = cof1 * cof2 * cof3 * lbda
+    
+    # compute Chp (H -> phi coordinate change operator)
+    C = S[:d].reshape((-1, 1)) * Vt[:d, :]
+    Chp = lambda alpha : (C @ alpha.reshape((M, -1))).reshape((d, *alpha.shape[1:]))
+    
+    # compute the adjoint of Chp
+    Ct = C.transpose(1, 0)
+    adjChp = lambda beta : (Ct @ beta.reshape((d, -1))).reshape((M, *beta.shape[1:]))
+    
+    # compute the forward projection (into the Phi space) operator A,
+    # its adjoint At, and the AtA operator
+    out_shape = [spatial_shape for _ in range(d)]
+    fgrad_list = [fgrad,]
+    if ndim == 2:
+        raise RuntimeError("2D + 1D spectral-spatial not supported yet.")
+    else:
+        gen_nodes = monosrc.compute_3d_frequency_nodes
+        project = multisrc.proj3d
+        backproject = multisrc.backproj3d
+        nodes = [gen_nodes(B, delta, fgrad, backend=backend, rfft_mode=True, notest=True)]
+        A = lambda beta : project(beta, delta, B, phi_list, fgrad_list, backend=backend, eps=eps, rfft_mode=True, nodes=nodes, notest=True)
+        At = lambda proj : backproject([proj,], delta, B, phi_list, fgrad_list, out_shape, backend=backend, eps=eps, nodes=nodes, rfft_mode=True, notest=True)
+        gen_kernel = multisrc.compute_3d_toeplitz_kernels
+        apply_kernel = multisrc.apply_3d_toeplitz_kernels
+        rfftn = backend.rfftn
+        rfftn_ker = [[rfftn(ker_kj) for ker_kj in ker_k] for ker_k in gen_kernel(B, phi_list, delta, fgrad_list, out_shape, backend=backend, eps=eps, nodes=nodes, rfft_mode=True, notest=True)]
+        AtA = lambda beta : apply_kernel(beta, rfftn_ker, backend=backend, notest=True)
+        Ldiv = Lgrad = math.sqrt(12.)
+    
+    # compute gradF : gradient of the least-squares data fidelity term
+    CtAtAC = lambda alpha: adjChp(AtA(Chp(alpha)))
+    CtAt_proj = adjChp(backend.stack(At(proj)))
+    gradF = lambda alpha : CtAtAC(alpha) - CtAt_proj
+    
+    # compute a Lipschitz constant Lf of gradF (and set Lf2 = Lf**2)
+    if lipschitz_const == "upper-bound":
+        Lf = 0.
+        for k in range(d):
+            s = 0.
+            for j in range(d):
+                s += backend.abs(rfftn_ker[k][j]).max().item()**2
+            Lf = max([Lf, s])        
+        Lf = math.sqrt(Lf)
+    elif lipschitz_const == "auto":
+        init = backend.abs(CtAt_proj)
+        nrminf = init.max()
+        if nrminf > 0:
+            init /= nrminf
+        else:
+            init = backend.rand(init.shape)
+        _, Lf = utils.powerit(init, CtAtAC, backend=backend,
+                              nitermax=1000, tol=1e-6, verbose=False,
+                              notest=True)
+        Lf *= 1.05 # security margin
+    else:
+        Lf = lipschitz_const
+    
+    Lf2 = Lf**2
+    
+    # mm_solver configuration: prepare functions (gradJ,
+    # grad_surrogate, update_stepsize, update_eta, evalE) and compute
+    # initial alpha (if not given)
+    if 'isotropic' == lanorm:
+        
+        def gradJ(alpha, eta):
+            g = utils.grad4d123(alpha)
+            return -p * utils.div4d123(g / eta)
+        
+        def update_eta(alpha):
+            g = utils.grad4d123(alpha)
+            return ((g**2).sum(0) + e**2) ** (1 - .5 * p)
+        
+        cofj = p * lbda_unrm * Lgrad * Ldiv
+        def update_stepsize(alpha, eta):
+            l = math.sqrt(Lf2 + (cofj / eta.min().item())**2)
+            return 1. / l
+        
+        if eval_energy:
+            def evalE(alpha):
+                AChp_alf = A(Chp(alpha))[0]
+                fid = .5 * scale_factor**2 * ((AChp_alf - proj)**2).sum().item()
+                g = utils.grad4d123(alpha)
+                reg = ((g**2).sum(0)**(p/2)).sum().item()
+                reg *= lbda_unrm * scale_factor
+                return fid, reg
+        else:
+            evalE = None
+        
+        if alpha_init is None:
+            alpha_init = backend.zeros((M, *spatial_shape), dtype=dtype)
+        
+    else:
+        
+        if alpha_init is None:
+            alpha_init = backend.zeros((ndim, M, *spatial_shape), dtype=dtype)
+        
+        raise RuntimeError("Anisotropic LpTV not supported yet.")
+    
+    grad_surrogate = lambda alpha, eta : gradF(alpha) + lbda_unrm * gradJ(alpha, eta)
+    
+    # deal with verbose mode
+    if verbose:
+        print("Precomputed parameters")
+        print("======================")
+        print("Unnormalized TV weight (actual lambda parameter): %.10e" % lbda_unrm)
+        print("Lipschitz constant (Lf) : %.10e" % Lf)
+        print(" ")
+        print("Starting majorize-minimize scheme (mm_solver)")
+        print("=============================================")
+    
+    # run mm_solver
+    out = optimization.mm_solver(alpha_init, grad_surrogate,
+                                 update_eta, update_stepsize,
+                                 backend=backend,
+                                 nitermax_outer=nitermax_outer,
+                                 nitermax_inner=nitermax_inner,
+                                 tol_outer=tol_outer,
+                                 tol_inner=tol_inner,
+                                 displayer=displayer,
+                                 Ndisplay=Ndisplay, evalE=evalE,
+                                 verbose=verbose, video=video,
+                                 positivity=positivity, msg=msg,
+                                 notest=True)
+    
+    # apply inverse normalization (if needed)
+    if normalize_projections:
+        proj *= scale_factor
+        out['alpha'] *= scale_factor
+    
+    # compute output 4D image
+    alpha = out['alpha']
+    out['w'] = (H.reshape(Nb, M, 1, 1, 1) * alpha.reshape(1, M, *alpha.shape[1:])).sum(1)
+    
+    return out
+
+
 def _check_inputs_(caller, backend, proj=None, B=None, fgrad=None,
                    delta=None, h=None, lbda=None, out_shape=None,
                    init=None, tol=None, nitermax=None,
