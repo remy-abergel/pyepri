@@ -228,9 +228,21 @@ def lptv_sissi(*, proj, H, B, fgrad, delta, spatial_shape, d, lbda,
     if backend is None:
         backend = checks._backend_inference_(proj=proj, B=B, fgrad=fgrad, H=H)
     
-    # consistency checks (TODO)
+    # consistency checks
     if not notest:
-        pass
+        _check_inputs_("lptv_sissi", backend, proj=proj, B=B,
+                       fgrad=fgrad, delta=delta, lbda=lbda,
+                       positivity=positivity, eval_energy=eval_energy,
+                       verbose=verbose, video=video,
+                       displayer=displayer, Ndisplay=Ndisplay,
+                       eps=eps, lipschitz_const=lipschitz_const, H=H,
+                       spatial_shape=spatial_shape, d=d, p=p,
+                       alpha_init=alpha_init, e=e,
+                       isotropic_norm=isotropic_norm,
+                       nitermax_outer=nitermax_outer,
+                       nitermax_inner=nitermax_inner,
+                       tol_inner=tol_inner, tol_outer=tol_outer,
+                       normalize_projections=normalize_projections)
     
     # deal with projection renormalization
     if normalize_projections:
@@ -1672,7 +1684,13 @@ def _check_inputs_(caller, backend, proj=None, B=None, fgrad=None,
                    verbose=None, video=None, displayer=None, eps=None,
                    Ndisplay=None, xgrid=None, ygrid=None, zgrid=None,
                    interp1=None, frequency_cutoff=None, shuffle=None,
-                   positivity=None, mask=None, lipschitz_const=None):
+                   positivity=None, mask=None, lipschitz_const=None,
+                   H=None, spatial_shape=None, d=None, p=None,
+                   alpha_init=None, e=None, isotropic_norm=None,
+                   nitermax_outer=None, nitermax_inner=None,
+                   tol_inner=None,
+                   tol_outer=None, normalize_projections=None,
+                   msg=None):
     """Factorized consistency checks for functions in the :py:mod:`pyepri.processing` submodule."""
     
     ##################
@@ -1692,9 +1710,13 @@ def _check_inputs_(caller, backend, proj=None, B=None, fgrad=None,
     checks._check_type_(bool, eval_energy=eval_energy,
                         disable_toeplitz_kernel=disable_toeplitz_kernel,
                         verbose=verbose, video=video, shuffle=shuffle,
-                        positivity=positivity)
-    checks._check_type_(float, delta=delta, tol=tol, eps=eps)
-    checks._check_type_(int, Ndisplay=Ndisplay, nitermax=nitermax)
+                        positivity=positivity,
+                        isotropic_norm=isotropic_norm,
+                        normalize_projections=normalize_projections)
+    checks._check_type_(float, delta=delta, tol=tol, eps=eps, p=p, e=e)
+    checks._check_type_(int, Ndisplay=Ndisplay, nitermax=nitermax,
+                        d=d, nitermax_inner=nitermax_inner,
+                        nitermax_outer=nitermax_outer)
     checks._check_ndim_(1, B=B, xgrid=xgrid, ygrid=ygrid, zgrid=zgrid)
     Nb = len(B)
     
@@ -1732,18 +1754,42 @@ def _check_inputs_(caller, backend, proj=None, B=None, fgrad=None,
     if (lipschitz_const is not None) and (not isinstance(lipschitz_const, float)) and (lipschitz_const not in ("upper-bound", "auto")):
         raise RuntimeError("Parameter ``lipschitz_const`` must be either a float number or a str in ('upper-bound', 'auto')")
     
+    # check e > 0 (if not None)
+    if e is not None and e < 0:
+        raise RuntimeError("Parameter ``e`` must be nonnegative")
+    
+    # check p > 0 (if not None)
+    if p is not None and p <= 0:
+        raise RuntimeError("Parameter ``p`` must be positive")
+    
+    # check 0 < d <= M (if not None)
+    if d is not None and (d <= 0 or d > H.shape[1]):
+        raise RuntimeError(f"Parameter ``d`` must be in the range [1, M] (with M = H.shape[1] = {H.shape[1]}")
+    
+    if nitermax_outer is not None and nitermax_outer < 0:
+        raise RuntimeError(f"Parameter ``nitermax_outer`` must be nonnegative")
+    
+    if nitermax_inner is not None and nitermax_inner < 0:
+        raise RuntimeError(f"Parameter ``nitermax_inner`` must be nonnegative")
+    
+    if tol_outer is not None and tol_outer < 0:
+        raise RuntimeError(f"Parameter ``tol_outer`` must be nonnegative")
+    
+    if tol_inner is not None and tol_inner < 0:
+        raise RuntimeError(f"Parameter ``tol_inner`` must be nonnegative")
+    
     ###########################
     # Caller dependent checks #
     ###########################
     
-    # check B, h, fgrad (common for tv_monosrc, eprfbp2d and eprfbp3d)
-    if caller in ("tv_monosrc", "eprfbp2d", "eprfbp3d"):
+    # check B, h, fgrad (common for lptv_sissi, tv_monosrc, eprfbp2d and eprfbp3d)
+    if caller in ("lptv_sissi", "tv_monosrc", "eprfbp2d", "eprfbp3d"):
         
         # generic checks
-        checks._check_backend_(backend, proj=proj, h=h, fgrad=fgrad)
+        checks._check_backend_(backend, proj=proj, h=h, fgrad=fgrad, H=H, alpha_init=alpha_init)
         checks._check_ndim_(1, h=h)
-        checks._check_ndim_(2, fgrad=fgrad, proj=proj)
-        checks._check_dtype_(dtype, proj=proj, fgrad=fgrad, h=h)
+        checks._check_ndim_(2, fgrad=fgrad, proj=proj, H=H)
+        checks._check_dtype_(dtype, proj=proj, fgrad=fgrad, h=h, H=H, alpha_init=alpha_init)
         
         # retrieve dims from fgrad
         dim, Nproj = fgrad.shape
@@ -1762,13 +1808,38 @@ def _check_inputs_(caller, backend, proj=None, B=None, fgrad=None,
             )
         
         # check number of elements of h
-        if len(h) != Nb:
+        if h is not None and len(h) != Nb:
             raise RuntimeError(
                 "Parameters ``h`` and ``B`` must have the same number of elements"
             )
     
     # function specific tests
-    if "tv_monosrc" == caller:
+    if "lptv_sissi" == caller:
+        
+        # check spatial_shape consistency
+        checks._check_seq_(t=int, spatial_shape=spatial_shape)
+        if dim != len(spatial_shape):
+            raise RuntimeError(
+                "Parameters ``spatial_shape`` and ``fgrad`` are inconsistents (len(spatial_shape) == fgrad.shape[0] is excpected)"
+            )
+        for n in spatial_shape:
+            if n < 1:
+                raise RuntimeError(
+                    "Parameter ``spatial_shape`` contains invalid items (all items must be >= 1)"
+                )
+        
+        # H shape
+        if H.shape[0] != Nb:
+            raise RuntimeError("Parameter ``H`` must satisfy ``H.shape[0] == len(B)``.")
+        
+        # alpha_init shape (if provided) should be (M, *spatial_shape)
+        M = H.shape[1]
+        if alpha_init is not None and (alpha_init.shape != (M, spatial_shape)):
+            raise RuntimeError(
+                "Parameter ``alpha_init.shape`` must be (H.shape[1], *spatial_shape)."
+            )
+        
+    elif "tv_monosrc" == caller:
         
         # check out_shape consistency
         checks._check_seq_(t=int, out_shape=out_shape)
