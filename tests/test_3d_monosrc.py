@@ -17,7 +17,7 @@ def test_proj3d_rfftmode(libname, dtype, nruns, tol):
     
     # retrieve machine epsilon
     #eps = backend.lib.finfo(backend.str_to_lib_dtypes[dtype]).eps
-    eps = 1e-15 if dtype == 'float64' else 1e-6
+    eps = 1e-14 if dtype == 'float64' else 5e-6
     
     # check that monosrc.proj3d returns the same results whenever
     # rfft_mode parameter is True or False
@@ -64,7 +64,7 @@ def test_backproj3d_rfftmode(libname, dtype, nruns, tol):
     
     # retrieve machine epsilon
     #eps = backend.lib.finfo(backend.str_to_lib_dtypes[dtype]).eps
-    eps = 1e-15 if dtype == 'float64' else 1e-6
+    eps = 1e-14 if dtype == 'float64' else 5e-6
     
     # check that monosrc.backproj3d returns the same results whenever
     # rfft_mode parameter is True or False
@@ -112,7 +112,7 @@ def test_3d_toeplitz_kernel_rfftmode(libname, dtype, nruns, tol):
     
     # retrieve machine epsilon
     #eps = backend.lib.finfo(backend.str_to_lib_dtypes[dtype]).eps
-    eps = 1e-15 if dtype == 'float64' else 1e-6
+    eps = 1e-14 if dtype == 'float64' else 5e-6
     
     # check that monosrc.compute_3d_toeplitz_kernel returns the same
     # results whenever rfft_mode parameter is True or False
@@ -157,7 +157,7 @@ def test_proj3d_and_backproj3d_adjointness(libname, dtype, nruns, tol):
     
     # retrieve machine epsilon
     #eps = backend.lib.finfo(backend.str_to_lib_dtypes[dtype]).eps
-    eps = 1e-15 if dtype == 'float64' else 1e-6
+    eps = 1e-14 if dtype == 'float64' else 5e-6
     
     # test adjoint identity <A(x), y> = <x, adjA(y)> for A =
     # monosrc.proj3d and adjA = monosrc.backproj3d
@@ -209,7 +209,7 @@ def test_proj3d_and_backproj3d_matrices(libname, dtype, nruns, tol):
         
     # retrieve machine epsilon
     #eps = backend.lib.finfo(backend.str_to_lib_dtypes[dtype]).eps
-    eps = 1e-15 if dtype == 'float64' else 1e-6
+    eps = 1e-14 if dtype == 'float64' else 5e-6
     
     # check adjointness for the monosrc.proj3d and monosrc.backproj3d
     # via matrix representation over very small datasets
@@ -267,7 +267,7 @@ def test_3d_toeplitz_kernel(libname, dtype, nruns, tol):
     
     # retrieve dtype precision (threshold to 1e-16)
     #eps = float(max(1e-16, backend.lib.finfo(backend.str_to_lib_dtypes[dtype]).eps))
-    eps = 1e-15 if dtype == 'float64' else 1e-6
+    eps = 1e-14 if dtype == 'float64' else 5e-6
     
     # denoting by A and adjA the operators associated to
     # monosrc.proj3d and monosrc.backproj3d, check that Adj(A(u)) is

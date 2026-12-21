@@ -6,8 +6,18 @@
 
 ### Code
 
+- increased default precision requested for finufft computations
+  because, since finufft v2.6.0, an error is raised when the requested
+  precision cannot be achieved (see [Finufft v2.6.0 release
+  notes](https://github.com/flatironinstitute/finufft/releases/tag/v2.6.0))
+  ([#39](../../pull/39))
+
+- added spectrally informed spectral-spatial image reconstruction
+  function ``lptv_sissi`` in [processing.py](src/pyepri/processing.py)
+  ([#38](../../pull/38))
+  
 - added generic majorize-minimize solver in
-  [utils.py](src/pyepri/optimization.py) ([#37](../../pull/37))
+  [optimization.py](src/pyepri/optimization.py) ([#37](../../pull/37))
   
 - added positivity option to source separation algorithms
   ([#35](../../pull/35))

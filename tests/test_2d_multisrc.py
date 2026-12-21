@@ -16,7 +16,7 @@ def test_proj2d_rfftmode(libname, dtype, nruns, tol):
         backend = backends.create_cupy_backend()
     
     # retrieve machine epsilon
-    eps = 1e-15 if dtype == 'float64' else 1e-6
+    eps = 1e-14 if dtype == 'float64' else 5e-6
     
     # check that multisrc.proj2d returns the same results whenever
     # rfft_mode parameter is True or False
@@ -65,7 +65,7 @@ def test_backproj2d_rfftmode(libname, dtype, nruns, tol):
         backend = backends.create_cupy_backend()
     
     # retrieve machine epsilon
-    eps = 1e-15 if dtype == 'float64' else 1e-6
+    eps = 1e-14 if dtype == 'float64' else 5e-6
     
     # check that multisrc.backproj2d returns the same results whenever
     # rfft_mode parameter is True or False
@@ -114,7 +114,7 @@ def test_2d_toeplitz_kernel_rfftmode(libname, dtype, nruns, tol):
         backend = backends.create_cupy_backend()
     
     # retrieve machine epsilon
-    eps = 1e-15 if dtype == 'float64' else 1e-6
+    eps = 1e-14 if dtype == 'float64' else 5e-6
     
     # check that multisrc.compute_2d_toeplitz_kernels returns the same
     # results whenever rfft_mode parameter is True or False
@@ -160,7 +160,7 @@ def test_proj2d_and_backproj2d_adjointness(libname, dtype, nruns, tol):
         backend = backends.create_cupy_backend()
     
     # retrieve machine epsilon
-    eps = 1e-15 if dtype == 'float64' else 1e-6
+    eps = 1e-14 if dtype == 'float64' else 5e-6
     
     # test adjoint identity <B(u), s> = <u, adjB(s)> for B =
     # multisrc.proj2d and adjB = multisrc.backproj2d
@@ -216,7 +216,7 @@ def test_2d_toeplitz_kernel(libname, dtype, nruns, tol):
         backend = backends.create_cupy_backend()
     
     # retrieve dtype precision (threshold to 1e-16)
-    eps = 1e-15 if dtype == 'float64' else 1e-6
+    eps = 1e-14 if dtype == 'float64' else 5e-6
     
     # denoting by B and adjB the operators associated to
     # multisrc.proj2d and multisrc.backproj2d, check that adjB(B(u))

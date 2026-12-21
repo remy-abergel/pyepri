@@ -232,7 +232,7 @@ def compute_4d_weights(nodes, backend=None, nrm=(1 + 0j), isign=1,
     return w
 
 
-def proj4d(u, delta, B, fgrad, backend=None, weights=None, eps=1e-06,
+def proj4d(u, delta, B, fgrad, backend=None, weights=None, eps=5e-05,
            rfft_mode=True, absorption_mode=False, nodes=None,
            memory_usage=1, notest=False):
     """Compute EPR projections of a 4D image (adjoint of the backproj4d operation).
@@ -377,7 +377,7 @@ def proj4d(u, delta, B, fgrad, backend=None, weights=None, eps=1e-06,
 
 
 def proj4d_fft(u, delta, B, fgrad, backend=None, weights=None,
-               eps=1e-06, absorption_mode=False, out=None, nodes=None,
+               eps=5e-05, absorption_mode=False, out=None, nodes=None,
                memory_usage=1, notest=False):
     """Compute EPR projections of a 4D image (output in Fourier domain).
     
@@ -564,7 +564,7 @@ def proj4d_fft(u, delta, B, fgrad, backend=None, weights=None,
 
 
 def proj4d_rfft(u, delta, B, fgrad, backend=None, weights=None,
-                eps=1e-06, absorption_mode=False, out=None, nodes=None,
+                eps=5e-05, absorption_mode=False, out=None, nodes=None,
                 memory_usage=1, notest=False):
     """Compute EPR projections of a 4D image (output in Fourier domain, half of the full spectrum).
     
@@ -750,7 +750,7 @@ def proj4d_rfft(u, delta, B, fgrad, backend=None, weights=None,
 
 
 def backproj4d(proj, delta, B, fgrad, out_shape, backend=None,
-               weights=None, eps=1e-06, absorption_mode=False,
+               weights=None, eps=5e-05, absorption_mode=False,
                rfft_mode=True, nodes=None, memory_usage=1,
                notest=False):
     """Perform EPR backprojection from 4D EPR projections (adjoint of the proj4d operation).
@@ -897,7 +897,7 @@ def backproj4d(proj, delta, B, fgrad, out_shape, backend=None,
 
 def backproj4d_fft(fft_proj, delta, B, fgrad, backend=None,
                    out_shape=None, out=None, weights=None,
-                   absorption_mode=False, eps=1e-06, nodes=None,
+                   absorption_mode=False, eps=5e-05, nodes=None,
                    preserve_input=False, memory_usage=1, notest=False):
     """Perform EPR backprojection from 4D EPR projections provided in Fourier domain.
     
@@ -1089,7 +1089,7 @@ def backproj4d_fft(fft_proj, delta, B, fgrad, backend=None,
 
 def backproj4d_rfft(rfft_proj, delta, B, fgrad, backend=None,
                     out_shape=None, out=None, weights=None,
-                    absorption_mode=False, eps=1e-06, nodes=None,
+                    absorption_mode=False, eps=5e-05, nodes=None,
                     preserve_input=False, memory_usage=1,
                     notest=False):
     """Perform EPR backprojection from 4D EPR projections provided in Fourier domain (half of the full spectrum).
@@ -1289,7 +1289,7 @@ def backproj4d_rfft(rfft_proj, delta, B, fgrad, backend=None,
 
 def compute_4d_toeplitz_kernel(B, delta, fgrad, out_shape,
                                backend=None, absorption_mode=False,
-                               eps=1e-06, rfft_mode=True, nodes=None,
+                               eps=5e-05, rfft_mode=True, nodes=None,
                                return_rfft4=False, notest=False,
                                memory_usage=1):
     """Compute 4D Toeplitz kernel allowing fast computation of a ``proj4d`` followed by a ``backproj4d`` operation.
