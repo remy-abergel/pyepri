@@ -19,7 +19,7 @@ def lptv_sissi(*, proj, H, B, fgrad, delta, spatial_shape, d, lbda,
                nitermax_outer=1000, nitermax_inner=2000,
                tol_inner=1e-3, tol_outer=5e-2, eval_energy=False,
                verbose=False, video=False, displayer=None,
-               Ndisplay=200, eps=1e-5, lipschitz_const="auto",
+               Ndisplay=200, eps=5e-5, lipschitz_const="auto",
                normalize_projections=True, msg=None, notest=False):
     r"""Spectrally informed spectral-spatial reconstruction from EPR measurements.
     
@@ -400,7 +400,7 @@ def tv_monosrc(proj, B, fgrad, delta, h, lbda, out_shape,
                backend=None, init=None, positivity=False, mask=None,
                tol=1e-5, nitermax=1000000, eval_energy=False,
                verbose=False, video=False, displayer=None,
-               Ndisplay=20, eps=1e-6, disable_toeplitz_kernel=False,
+               Ndisplay=20, eps=5e-5, disable_toeplitz_kernel=False,
                lipschitz_const="auto", notest=False):
     r"""EPR single source image reconstruction using TV-regularized least-squares.
     
@@ -738,7 +738,7 @@ def tv_multisrc(proj, B, fgrad, delta, h, lbda, out_shape,
                 backend=None, init=None, positivity=False, tol=1e-5,
                 nitermax=1000000, eval_energy=False,
                 disable_toeplitz_kernel=False, verbose=False,
-                video=False, Ndisplay=20, displayer=None, eps=1e-6,
+                video=False, Ndisplay=20, displayer=None, eps=5e-5,
                 lipschitz_const="auto", notest=False):
     r"""EPR source separation using TV-regularized least-squares.
     
