@@ -7,7 +7,7 @@
 ### Code
 
 - minor docstring improvements ([#41](../../pull/41))
-
+  
 - increased default precision requested for finufft computations
   because, since finufft v2.6.0, an error is raised when the requested
   precision cannot be achieved (see [Finufft v2.6.0 release
@@ -16,7 +16,8 @@
 
 - added spectrally informed spectral-spatial image reconstruction
   function ``lptv_sissi`` in [processing.py](src/pyepri/processing.py)
-  ([#38](../../pull/38))
+  ([#38](../../pull/38)) with new consistency checks
+  ([#42](../../pull/42))
   
 - added generic majorize-minimize solver in
   [optimization.py](src/pyepri/optimization.py) ([#37](../../pull/37),
