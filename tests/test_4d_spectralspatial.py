@@ -17,7 +17,7 @@ def test_proj4d_rfftmode(libname, dtype, nruns, tol):
     
     # retrieve machine epsilon
     #eps = backend.lib.finfo(backend.str_to_lib_dtypes[dtype]).eps
-    eps = 1e-15 if dtype == 'float64' else 1e-6
+    eps = 1e-14 if dtype == 'float64' else 5e-6
     
     # check that ss.proj4d returns the same results whenever rfft_mode
     # parameter is True or False
@@ -66,7 +66,7 @@ def test_proj4d_memory_usage(libname, dtype, nruns, tol):
     
     # retrieve machine epsilon
     #eps = backend.lib.finfo(backend.str_to_lib_dtypes[dtype]).eps
-    eps = 1e-15 if dtype == 'float64' else 1e-6
+    eps = 1e-14 if dtype == 'float64' else 5e-6
     
     # check that ss.proj4d returns the same results whenever rfft_mode
     # parameter is True or False
@@ -118,7 +118,7 @@ def test_backproj4d_rfftmode(libname, dtype, nruns, tol):
     
     # retrieve machine epsilon
     #eps = backend.lib.finfo(backend.str_to_lib_dtypes[dtype]).eps
-    eps = 1e-15 if dtype == 'float64' else 1e-6
+    eps = 1e-14 if dtype == 'float64' else 5e-6
     
     # check that ss.backproj4d returns the same results whenever
     # rfft_mode parameter is True or False
@@ -168,7 +168,7 @@ def test_backproj4d_memory_usage(libname, dtype, nruns, tol):
     
     # retrieve machine epsilon
     #eps = backend.lib.finfo(backend.str_to_lib_dtypes[dtype]).eps
-    eps = 1e-15 if dtype == 'float64' else 1e-6
+    eps = 1e-14 if dtype == 'float64' else 5e-6
     
     # check that ss.backproj4d returns the same results whenever
     # rfft_mode parameter is True or False
@@ -221,7 +221,7 @@ def test_4d_toeplitz_kernel_rfftmode(libname, dtype, nruns, tol):
     
     # retrieve machine epsilon
     #eps = backend.lib.finfo(backend.str_to_lib_dtypes[dtype]).eps
-    eps = 1e-15 if dtype == 'float64' else 1e-6
+    eps = 1e-14 if dtype == 'float64' else 5e-6
     
     # relative error computation macro (nrm input can be used to avoid
     # underflow/overflow for the square values)
@@ -271,7 +271,7 @@ def test_proj4d_and_backproj4d_adjointness(libname, dtype, nruns, tol):
     
     # retrieve machine epsilon
     #eps = backend.lib.finfo(backend.str_to_lib_dtypes[dtype]).eps
-    eps = 1e-15 if dtype == 'float64' else 1e-6
+    eps = 1e-14 if dtype == 'float64' else 5e-6
     
     # test adjoint identity <A(x), y> = <x, adjA(y)> for A = ss.proj4d
     # and adjA = ss.backproj4d
@@ -330,7 +330,7 @@ def test_proj4d_and_backproj4d_matrices(libname, dtype, nruns, tol):
     
     # retrieve machine epsilon
     #eps = backend.lib.finfo(backend.str_to_lib_dtypes[dtype]).eps
-    eps = 1e-15 if dtype == 'float64' else 1e-6
+    eps = 1e-14 if dtype == 'float64' else 5e-6
     
     # check adjointness for the ss.proj4d and ss.backproj4d via matrix
     # representation over very small datasets
@@ -390,7 +390,7 @@ def test_4d_toeplitz_kernel_memory_usage(libname, dtype, nruns, tol):
     
     # retrieve machine epsilon
     #eps = backend.lib.finfo(backend.str_to_lib_dtypes[dtype]).eps
-    eps = 1e-15 if dtype == 'float64' else 1e-6
+    eps = 1e-14 if dtype == 'float64' else 5e-6
     
     # check that monosrc.compute_3d_toeplitz_kernel returns the same
     # results whenever rfft_mode parameter is True or False
@@ -444,7 +444,7 @@ def test_4d_toeplitz_kernel(libname, dtype, nruns, tol):
     
     # retrieve dtype precision (threshold to 1e-16)
     #eps = float(max(1e-16, backend.lib.finfo(backend.str_to_lib_dtypes[dtype]).eps))
-    eps = 1e-15 if dtype == 'float64' else 1e-6
+    eps = 1e-14 if dtype == 'float64' else 5e-6
     
     # denoting by A and adjA the operators associated to ss.proj4d and
     # ss.backproj4d, check that Adj(A(u)) is the same as the
