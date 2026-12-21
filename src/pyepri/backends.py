@@ -535,11 +535,13 @@ class Backend:
         self.tile = self.lib.tile
         self.meshgrid = lambda *xi, indexing='xy' : self.lib.meshgrid(*xi, indexing=indexing)
         self.exp = lambda arr, out=None : self.lib.exp(arr, out=out)
+        self.trapzprod = lambda x, y : .5 * (x[1:] - x[:-1]) * (y[1:] + y[:-1])
         
         # set minimal doc for the above defined lambda functions
         self.meshgrid.__doc__ = "return " + self.lib.__name__ + ".meshgrid(*xi, indexing=indexing)\n"
         self.exp.__doc__ = "return " + self.lib.__name__ + ".exp(arr, out=out)"
         self.movedim.__doc__ = "return " + self.lib.__name__ + ".moveaxis(arr, source, dest)"
+        self.trapzprod.__doc__ = "return .5 * (x[1:] - x[:-1]) * (y[1:] + y[:-1])"
         
         # prepare decorator for temporary fix for FINUFFT issue #596
         def assign_finufft_nthreads(func):
