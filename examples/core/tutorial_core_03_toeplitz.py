@@ -198,7 +198,7 @@ _ = plt.title('input reference spectrum')
 # ----------------------- #
 Nx_ker, Ny_ker = 2*Nx, 2*Ny
 ker_shape = (Ny_ker, Nx_ker) # kernel shape must be twice the image shape along each dimension
-eps = 1e-6 # requested precision (you should use eps = 1e-16 when dtype is 'float64')
+eps = 1e-4 # requested precision (you should use eps = 1e-14 when dtype is 'float64')
 phi = monosrc.compute_2d_toeplitz_kernel(B, h, h, delta, fgrad, ker_shape, eps=eps, backend=backend)
 
 # --------------------------- #
@@ -401,7 +401,7 @@ _ = plt.title('magnetic field gradient samples')
 # ----------------------- #
 Nx_ker, Ny_ker, Nz_ker = 2*Nx, 2*Ny, 2*Nz
 ker_shape = (Ny_ker, Nx_ker, Nz_ker) # kernel shape must be twice the image shape along each dimension
-eps = 1e-6 # requested precision (you should use eps = 1e-16 when dtype is 'float64')
+eps = 1e-4 # requested precision (you should use eps = 1e-14 when dtype is 'float64')
 phi = monosrc.compute_3d_toeplitz_kernel(B, h, h, delta, fgrad, ker_shape, backend=backend, eps=eps)
 
 # --------------------------------------------- #
@@ -626,7 +626,7 @@ fgrad = backend.stack((gx, gy))
 # ------------------------ #
 shape_src1 = (Ny, Nx) # shape of the source image #1
 shape_src2 = (Ny, Nx) # shape of the source image #2
-eps = 1e-6 # requested precision (you should use eps = 1e-16 when dtype is 'float64')
+eps = 1e-4 # requested precision (you should use eps = 1e-14 when dtype is 'float64')
 psi = multisrc.compute_2d_toeplitz_kernels(B, ((h1, h2),), delta, (fgrad,), (shape_src1, shape_src2), backend=backend, eps=eps)
 
 # ------------------------ #
@@ -1150,7 +1150,7 @@ _ = plt.title('magnetic field gradient samples')
 # ------------------------ #
 shape_src1 = (Ny, Nx, Nz) # shape of the source image #1
 shape_src2 = (Ny, Nx, Nz) # shape of the source image #2
-eps = 1e-6 # requested precision (you should use eps = 1e-16 when dtype is 'float64')
+eps = 1e-4 # requested precision (you should use eps = 1e-14 when dtype is 'float64')
 psi = multisrc.compute_3d_toeplitz_kernels(B, ((h1, h2),), delta, (fgrad,), (shape_src1, shape_src2), eps=eps, backend=backend)
 
 # ------------------------------------------------- #
