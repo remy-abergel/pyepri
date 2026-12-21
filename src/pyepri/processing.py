@@ -13,6 +13,389 @@ import pyepri.monosrc as monosrc
 import pyepri.optimization as optimization
 import pyepri.utils as utils
 
+def lptv_sissi(*, proj, H, B, fgrad, delta, spatial_shape, d, lbda,
+               backend=None, p=.5, alpha_init=None, e=1e-3,
+               isotropic_norm=True, positivity=True,
+               nitermax_outer=1000, nitermax_inner=2000,
+               tol_inner=1e-3, tol_outer=5e-2, eval_energy=False,
+               verbose=False, video=False, displayer=None,
+               Ndisplay=200, eps=1e-5, lipschitz_const="auto",
+               normalize_projections=True, msg=None, notest=False):
+    r"""Spectrally informed spectral-spatial reconstruction from EPR measurements.
+    
+    This function performs the reconstruction of a spectral-spatial
+    image using the spectrally informed reconstruction model presented
+    in :cite:p:`kudo_2026:hal-05894521`.
+    
+    
+    Parameters
+    ----------
+    
+    proj : array_like (with type `backend.cls`)
+        Two-dimensional array with shape ``(Nproj, len(B))`` (where
+        ``Nproj = fgrad.shape[1]``) such that ``proj[k,:]``
+        corresponds to the k-th EPR projection (acquired with field
+        gradient ``fgrad[:,k]`` and sampled over the grid ``B``).
+    
+    H : array_like (with type `backend.cls`)
+        Two dimensional array with shape ``(len(B), M)`` whose columns
+        ``H[:, m]`` correspond to the spectra ``hm`` of the spectral
+        family sampled over the grid ``B``.  By construction, the
+        spectra of the output spectral-spatial image returned by this
+        function are linear combinations of the element of H (i.e.,
+        they are elements of Span(H)).  Note that the ``positivity``
+        input (see below) specifies whether or not the reconstruction
+        space should be restricted to nonnegative linear combinations
+        of elements of H.
+    
+    B : array_like (with type `backend.cls`)
+        One dimensional array corresponding to the homogeneous
+        magnetic field sampling grid, with unit denoted below as
+        `[B-unit]` (can be `Gauss (G)`, `millitesla (mT)`, ...),
+        associated to the input projections ``proj``.
+    
+    fgrad : array_like (with type `backend.cls`)
+        Two or three dimensional array such that ``fgrad[:,k]``
+        corresponds to the coordinates of the field gradient vector
+        associated to the k-th EPR projection to be computed.
+        
+        The physical unit of the field gradient should be consistent
+        with that of `B` and delta, i.e., `fgrad` must be provided in
+        `[B-unit] / [length-unit]` (e.g., `G/cm`, `mT/cm`, ...).
+    
+    delta : float
+        Pixel size for the reconstruction, given in a length unit
+        denoted as `[length-unit]` (can be `centimeter (cm)`,
+        `millimeter (mm)`, ...).
+    
+    spatial_shape : tuple or list of int with length 2 or 3
+        Specifies the shape of the spatial dimensions of the ouptut
+        spectral-spatial image, which is equal to
+        ``(len(B), *spatial_shape)``.
+        
+        The first output dimension (or axis) corresponds to the
+        homogeneous magnetic field intensity axis (B), the next
+        dimensions (or axis) are the spatial dimensions.
+    
+    d : int
+        Retained dimension for the low-rank representation of Span(H). 
+    
+    lbda : float
+        Normalized regularization parameter. The unnormalized LpTV
+        weighting parameter is computed using
+        
+        >>> M = H.shape[1]
+        >>> Nproj = fgrad.shape[1]
+        >>> Nb = len(B)
+        >>> dB = (B[1] - B[0]).item()
+        >>> cof2 = Nproj / (2. * math.pi**(ndim - 1))
+        >>> cof3 = Nb * (delta**(ndim - p)) / (M * dB * p)
+        >>> lbda_unrm = cof1 * cof2 * cof3 * lbda
+    
+    backend : <class 'pyepri.backends.Backend'> or None, optional
+        A numpy, cupy or torch backend (see :py:mod:`pyepri.backends`
+        module).
+        
+        When backend is None, a default backend is inferred from the
+        input arrays ``(proj, B, fgrad, h)``.
+    
+    p : float, optional
+        Order of the Lp norm used in the LpTV regularization term,
+        with p > 0.
+    
+    alpha_init : array_like (with type `backend.cls`), optional
+        Array with shape ``(M, *spatial_shape)`` (where ``M =
+        H.shape[1]``) used as an initializer for the MM scheme (see
+        :py:func:`pyepri.optimization.mm_solver`).
+        
+        When not given, the scheme is initialized using a zero-valued
+        array with shape ``(M, *spatial_shape)``.
+    
+    e : float, optional
+        Smoothing parameter used to regularize the MM scheme (this is
+        an algorithmic parameter, more details can be found in
+        :cite:p:`doi:10.1007/s11222-024-10440-6`.
+    
+    isotropic_norm : bool, optional
+        If True, the isotropic LpTV is used as a regularizer,
+        otherwise, the anisotropic LpTV is used (see
+        :cite:p:`kudo_2026:hal-05894521`).
+    
+    positivity : bool, optional
+        When enabled, the positivity constraints restricts the
+        reconstructed spectra to nonnegative linear combinations of
+        the elements of H.
+    
+    nitermax_outer : int, optional
+        Maximal number of outer iterations of the Majorize-Minimize
+        (MM) scheme used to compute the spectral-spatial image (see
+        :py:func:`pyepri.optimization.mm_solver`).
+    
+    nitermax_inner : int, optional
+        Maximal number of inner (gradient descent) iterations of the
+        MM scheme used to compute the spectral-spatial image (see
+        :py:func:`pyepri.optimization.mm_solver`).
+    
+    tol_outer : float, optional
+        Tolerance parameter used to stop the MM scheme (see
+        :py:func:`pyepri.optimization.mm_solver`).
+    
+    tol_inner : float, optional
+        Tolerance parameter used to stop the inner (gradient descent)
+        iterations of the MM scheme (see
+        :py:func:`pyepri.optimization.mm_solver`).
+    
+    eval_energy : bool, optional
+        If True, compute the energy at each iteration. Useful for
+        monitoring convergence of the scheme, but also increases the
+        runtime. Default is False.
+    
+    verbose : bool, optional
+        Enable / disable verbose mode. Set ``verbose = True`` to print
+        each enable verbose mode of the numerical optimization scheme.
+    
+    video : bool, optional
+        Enable / disable video mode (display and refresh the latent
+        spectral-spatial image each ``Ndisplay`` iteration).
+    
+    displayer : <class 'pyepri.displayers.Displayer'>, optional
+        Image displayer used to display the latent spectral-spatial
+        image during the scheme iteration. When not given (``displayer
+        is None``), a default displayer is instantiated.
+        
+        Enabling video is definitely helpful but also slows-down the
+        execution (it is recommended to use the ``Ndisplay`` parameter
+        to control the image refreshing rate).
+    
+    Ndisplay : int, optional
+        Can be used to limit energy evaluation, image display, and
+        verbose mode to the iteration indexes ``k`` that are multiples
+        of Ndisplay (useful to speed-up the process).
+    
+    eps : float, optional
+        Precision requested (>1e-16) for the EPR related multisrc
+        involved in the reconstruction model (see functions in the
+        :py:mod:`pyepri.multisrc` submodule).
+    
+    lipschitz_const : float or str, optional
+        This parameter specifies how the Lipschitz constant of the
+        gradient of the data fidelity term will
+        be computed.
+        
+        If lipschitz_const is a float number, this number will be used
+        as the Lipschitz constant.
+        
+        If lipschitz_const == "upper-bound" a formal (but non tight)
+        upper bound of the Lipschitz constant will be used.
+        
+        Otherwise, if lipschitz_const == "auto", the Lipschitz
+        constant will be estimated by applying the power iteration
+        algorithm.
+    
+    normalize_projections : bool, optional
+        If True, the input projections are normalized at the beginning
+        of the process by dividing them by ``scale_factor =
+        proj.max()``, and scaled back by multiplying by
+        ``scale_factor`` before returning.
+    
+    msg : <class 'function'>, optional
+        Custom function with prototype ``m = msg(α)`` that returns a
+        string (to be displayed along the iteration process when
+        verbose and/or video mode is enabled) from a latent variable α
+        of the MM scheme (see
+        :py:func:`pyepri.optimization.mm_solver`).
+    
+    notest : bool, optional
+        Set ``notest=True`` to disable consistency checks.
+    
+    
+    Return
+    ------
+    
+    out : dict
+        The dictionary returned by the
+        :py:func:`pyepri.optimization.mm_solver` function with an
+        additional item ``out['w']`` corresponding to the
+        reconstructed spectral-spatial image computed using
+        
+        >>> Nb, M = H.shape
+        >>> alpha = out['alpha']
+        >>> out['w'] = (H.reshape(Nb, M, 1) * alpha.reshape(1, M, -1)).sum(1).reshape(Nb, *alpha.shape[1:])
+    
+    """
+    
+    # backend inference (if necessary)
+    if backend is None:
+        backend = checks._backend_inference_(proj=proj, B=B, fgrad=fgrad, H=H)
+    
+    # consistency checks (TODO)
+    if not notest:
+        pass
+    
+    # deal with projection renormalization
+    if normalize_projections:
+        scale_factor = backend.abs(proj).max().item()
+        proj /= scale_factor
+        cof1 = 1.
+    else:
+        cof1 = backend.abs(proj).max().item()
+        scale_factor = 1.
+    
+    # retrieve dtype
+    dtype = backend.lib_to_str_dtypes[proj.dtype]
+    
+    # retrieve number of spatial dimensions
+    ndim = len(spatial_shape)
+    
+    # compute the phi basis
+    U, S, Vt = backend.svd(H, full_matrices=False)
+    phi_list = [backend.unstack(U[:, :d], dim=1),]
+    
+    # compute the unormalized lambda parameter
+    M = H.shape[1]
+    Nproj = fgrad.shape[1]
+    Nb = len(B)
+    dB = (B[1] - B[0]).item()
+    cof2 = Nproj / (2. * math.pi**(ndim - 1))
+    cof3 = Nb * (delta**(ndim - p)) / (M * dB * p)
+    lbda_unrm = cof1 * cof2 * cof3 * lbda
+    
+    # compute Chp (H -> phi coordinate change operator)
+    C = S[:d].reshape((-1, 1)) * Vt[:d, :]
+    Chp = lambda alpha : (C @ alpha.reshape((M, -1))).reshape((d, *alpha.shape[1:]))
+    
+    # compute the adjoint of Chp
+    Ct = C.transpose(1, 0)
+    adjChp = lambda beta : (Ct @ beta.reshape((d, -1))).reshape((M, *beta.shape[1:]))
+    
+    # compute the forward projection (into the Phi space) operator A,
+    # its adjoint At, and the AtA operator
+    out_shape = [spatial_shape for _ in range(d)]
+    fgrad_list = [fgrad,]
+    if ndim == 2:
+        raise RuntimeError("2D + 1D spectral-spatial not supported yet.")
+    else:
+        gen_nodes = monosrc.compute_3d_frequency_nodes
+        project = multisrc.proj3d
+        backproject = multisrc.backproj3d
+        nodes = [gen_nodes(B, delta, fgrad, backend=backend, rfft_mode=True, notest=True)]
+        A = lambda beta : project(beta, delta, B, phi_list, fgrad_list, backend=backend, eps=eps, rfft_mode=True, nodes=nodes, notest=True)
+        At = lambda proj : backproject([proj,], delta, B, phi_list, fgrad_list, out_shape, backend=backend, eps=eps, nodes=nodes, rfft_mode=True, notest=True)
+        gen_kernel = multisrc.compute_3d_toeplitz_kernels
+        apply_kernel = multisrc.apply_3d_toeplitz_kernels
+        rfftn = backend.rfftn
+        rfftn_ker = [[rfftn(ker_kj) for ker_kj in ker_k] for ker_k in gen_kernel(B, phi_list, delta, fgrad_list, out_shape, backend=backend, eps=eps, nodes=nodes, rfft_mode=True, notest=True)]
+        AtA = lambda beta : apply_kernel(beta, rfftn_ker, backend=backend, notest=True)
+        Ldiv = Lgrad = math.sqrt(12.)
+    
+    # compute gradF : gradient of the least-squares data fidelity term
+    CtAtAC = lambda alpha: adjChp(AtA(Chp(alpha)))
+    CtAt_proj = adjChp(backend.stack(At(proj)))
+    gradF = lambda alpha : CtAtAC(alpha) - CtAt_proj
+    
+    # compute a Lipschitz constant Lf of gradF (and set Lf2 = Lf**2)
+    if lipschitz_const == "upper-bound":
+        LAtA = 0.
+        for k in range(d):
+            s = 0.
+            for j in range(d):
+                s += backend.abs(rfftn_ker[k][j]).max().item()**2
+            LAtA = max([LAtA, s])            
+        LAtA = math.sqrt(LAtA)
+        _, s, _ = backend.svd(C, full_matrices=False)
+        Lf = LAtA * s[0]**2
+    elif lipschitz_const == "auto":
+        init = backend.abs(CtAt_proj)
+        nrminf = init.max()
+        if nrminf > 0:
+            init /= nrminf
+        else:
+            init = backend.rand(init.shape)
+        _, Lf = utils.powerit(init, CtAtAC, backend=backend,
+                              nitermax=1000, tol=1e-6, verbose=False,
+                              notest=True)
+        Lf *= 1.05 # security margin
+    else:
+        Lf = lipschitz_const
+    
+    Lf2 = Lf**2
+    
+    # mm_solver configuration: prepare functions (gradJ,
+    # grad_surrogate, update_stepsize, update_eta, evalE) and compute
+    # initial alpha (if not given)
+    if isotropic_norm:
+        
+        def gradJ(alpha, eta):
+            g = utils.grad4d123(alpha)
+            return -p * utils.div4d123(g / eta)
+        
+        def update_eta(alpha):
+            g = utils.grad4d123(alpha)
+            return ((g**2).sum(0) + e**2) ** (1 - .5 * p)
+        
+        cofj = p * lbda_unrm * Lgrad * Ldiv
+        def update_stepsize(alpha, eta):
+            l = math.sqrt(Lf2 + (cofj / eta.min().item())**2)
+            return 1. / l
+        
+        if eval_energy:
+            def evalE(alpha):
+                AChp_alf = A(Chp(alpha))[0]
+                fid = .5 * scale_factor**2 * ((AChp_alf - proj)**2).sum().item()
+                g = utils.grad4d123(alpha)
+                reg = ((g**2).sum(0)**(p/2)).sum().item()
+                reg *= lbda_unrm * scale_factor
+                return fid, reg
+        else:
+            evalE = None
+        
+        if alpha_init is None:
+            alpha_init = backend.zeros((M, *spatial_shape), dtype=dtype)
+        
+    else:
+        
+        if alpha_init is None:
+            alpha_init = backend.zeros((ndim, M, *spatial_shape), dtype=dtype)
+        
+        raise RuntimeError("Anisotropic LpTV not supported yet.")
+    
+    grad_surrogate = lambda alpha, eta : gradF(alpha) + lbda_unrm * gradJ(alpha, eta)
+    
+    # deal with verbose mode
+    if verbose:
+        print("Precomputed parameters")
+        print("======================")
+        print("Unnormalized TV weight (actual lambda parameter): %.10e" % lbda_unrm)
+        print("Lipschitz constant (Lf) : %.10e" % Lf)
+        print(" ")
+        print("Starting majorize-minimize scheme (mm_solver)")
+        print("=============================================")
+    
+    # run mm_solver
+    out = optimization.mm_solver(alpha_init, grad_surrogate,
+                                 update_eta, update_stepsize,
+                                 backend=backend,
+                                 nitermax_outer=nitermax_outer,
+                                 nitermax_inner=nitermax_inner,
+                                 tol_outer=tol_outer,
+                                 tol_inner=tol_inner,
+                                 displayer=displayer,
+                                 Ndisplay=Ndisplay, evalE=evalE,
+                                 verbose=verbose, video=video,
+                                 positivity=positivity, msg=msg,
+                                 notest=True)
+    
+    # apply inverse normalization (if needed)
+    if normalize_projections:
+        proj *= scale_factor
+        out['alpha'] *= scale_factor
+    
+    # compute output 4D image
+    alpha = out['alpha']
+    out['w'] = (H.reshape(Nb, M, 1, 1, 1) * alpha.reshape(1, M, *alpha.shape[1:])).sum(1)
+    
+    return out
+
 def tv_monosrc(proj, B, fgrad, delta, h, lbda, out_shape,
                backend=None, init=None, positivity=False, mask=None,
                tol=1e-5, nitermax=1000000, eval_energy=False,
@@ -1281,186 +1664,6 @@ def eprfbp3d(proj, fgrad, h, B, xgrid, ygrid, zgrid, interp1,
     
     return vol.reshape([len(ygrid), len(xgrid), len(zgrid)])
 
-def lptv_sissi(*, proj, H, B, fgrad, delta, spatial_shape, d, lbda, p,
-               backend=None, alpha_init=None, e=1e-3,
-               lanorm='isotropic', positivity=True,
-               nitermax_outer=1000, nitermax_inner=2000,
-               tol_inner=1e-3, tol_outer=5e-2, eval_energy=False,
-               verbose=False, video=False, displayer=None,
-               Ndisplay=200, eps=1e-5, lipschitz_const="auto",
-               normalize_projections=True, msg=None, notest=False):
-    r"""TODO header"""
-    
-    # backend inference (if necessary)
-    if backend is None:
-        backend = checks._backend_inference_(proj=proj, B=B, fgrad=fgrad, H=H)
-    
-    # consistency checks (TODO)
-    if not notest:
-        pass
-    
-    # deal with projection renormalization
-    if normalize_projections:
-        scale_factor = backend.abs(proj).max().item()
-        proj /= scale_factor
-        cof1 = 1.
-    else:
-        cof1 = backend.abs(proj).max().item()
-        scale_factor = 1.
-    
-    # retrieve dtype
-    dtype = backend.lib_to_str_dtypes[proj.dtype]
-    
-    # retrieve number of spatial dimensions
-    ndim = len(spatial_shape)
-    
-    # compute the phi basis
-    U, S, Vt = backend.svd(H, full_matrices=False)
-    phi_list = [backend.unstack(U[:, :d], dim=1),]
-    
-    # compute the unormalized lambda parameter
-    M = H.shape[1]
-    Nproj = fgrad.shape[1]
-    Nb = len(B)
-    dB = (B[1] - B[0]).item() / Nb
-    cof2 = Nproj / (2. * math.pi**(ndim - 1))
-    cof3 = (delta**(ndim - p)) / (M * dB * p)
-    lbda_unrm = cof1 * cof2 * cof3 * lbda
-    
-    # compute Chp (H -> phi coordinate change operator)
-    C = S[:d].reshape((-1, 1)) * Vt[:d, :]
-    Chp = lambda alpha : (C @ alpha.reshape((M, -1))).reshape((d, *alpha.shape[1:]))
-    
-    # compute the adjoint of Chp
-    Ct = C.transpose(1, 0)
-    adjChp = lambda beta : (Ct @ beta.reshape((d, -1))).reshape((M, *beta.shape[1:]))
-    
-    # compute the forward projection (into the Phi space) operator A,
-    # its adjoint At, and the AtA operator
-    out_shape = [spatial_shape for _ in range(d)]
-    fgrad_list = [fgrad,]
-    if ndim == 2:
-        raise RuntimeError("2D + 1D spectral-spatial not supported yet.")
-    else:
-        gen_nodes = monosrc.compute_3d_frequency_nodes
-        project = multisrc.proj3d
-        backproject = multisrc.backproj3d
-        nodes = [gen_nodes(B, delta, fgrad, backend=backend, rfft_mode=True, notest=True)]
-        A = lambda beta : project(beta, delta, B, phi_list, fgrad_list, backend=backend, eps=eps, rfft_mode=True, nodes=nodes, notest=True)
-        At = lambda proj : backproject([proj,], delta, B, phi_list, fgrad_list, out_shape, backend=backend, eps=eps, nodes=nodes, rfft_mode=True, notest=True)
-        gen_kernel = multisrc.compute_3d_toeplitz_kernels
-        apply_kernel = multisrc.apply_3d_toeplitz_kernels
-        rfftn = backend.rfftn
-        rfftn_ker = [[rfftn(ker_kj) for ker_kj in ker_k] for ker_k in gen_kernel(B, phi_list, delta, fgrad_list, out_shape, backend=backend, eps=eps, nodes=nodes, rfft_mode=True, notest=True)]
-        AtA = lambda beta : apply_kernel(beta, rfftn_ker, backend=backend, notest=True)
-        Ldiv = Lgrad = math.sqrt(12.)
-    
-    # compute gradF : gradient of the least-squares data fidelity term
-    CtAtAC = lambda alpha: adjChp(AtA(Chp(alpha)))
-    CtAt_proj = adjChp(backend.stack(At(proj)))
-    gradF = lambda alpha : CtAtAC(alpha) - CtAt_proj
-    
-    # compute a Lipschitz constant Lf of gradF (and set Lf2 = Lf**2)
-    if lipschitz_const == "upper-bound":
-        Lf = 0.
-        for k in range(d):
-            s = 0.
-            for j in range(d):
-                s += backend.abs(rfftn_ker[k][j]).max().item()**2
-            Lf = max([Lf, s])        
-        Lf = math.sqrt(Lf)
-    elif lipschitz_const == "auto":
-        init = backend.abs(CtAt_proj)
-        nrminf = init.max()
-        if nrminf > 0:
-            init /= nrminf
-        else:
-            init = backend.rand(init.shape)
-        _, Lf = utils.powerit(init, CtAtAC, backend=backend,
-                              nitermax=1000, tol=1e-6, verbose=False,
-                              notest=True)
-        Lf *= 1.05 # security margin
-    else:
-        Lf = lipschitz_const
-    
-    Lf2 = Lf**2
-    
-    # mm_solver configuration: prepare functions (gradJ,
-    # grad_surrogate, update_stepsize, update_eta, evalE) and compute
-    # initial alpha (if not given)
-    if 'isotropic' == lanorm:
-        
-        def gradJ(alpha, eta):
-            g = utils.grad4d123(alpha)
-            return -p * utils.div4d123(g / eta)
-        
-        def update_eta(alpha):
-            g = utils.grad4d123(alpha)
-            return ((g**2).sum(0) + e**2) ** (1 - .5 * p)
-        
-        cofj = p * lbda_unrm * Lgrad * Ldiv
-        def update_stepsize(alpha, eta):
-            l = math.sqrt(Lf2 + (cofj / eta.min().item())**2)
-            return 1. / l
-        
-        if eval_energy:
-            def evalE(alpha):
-                AChp_alf = A(Chp(alpha))[0]
-                fid = .5 * scale_factor**2 * ((AChp_alf - proj)**2).sum().item()
-                g = utils.grad4d123(alpha)
-                reg = ((g**2).sum(0)**(p/2)).sum().item()
-                reg *= lbda_unrm * scale_factor
-                return fid, reg
-        else:
-            evalE = None
-        
-        if alpha_init is None:
-            alpha_init = backend.zeros((M, *spatial_shape), dtype=dtype)
-        
-    else:
-        
-        if alpha_init is None:
-            alpha_init = backend.zeros((ndim, M, *spatial_shape), dtype=dtype)
-        
-        raise RuntimeError("Anisotropic LpTV not supported yet.")
-    
-    grad_surrogate = lambda alpha, eta : gradF(alpha) + lbda_unrm * gradJ(alpha, eta)
-    
-    # deal with verbose mode
-    if verbose:
-        print("Precomputed parameters")
-        print("======================")
-        print("Unnormalized TV weight (actual lambda parameter): %.10e" % lbda_unrm)
-        print("Lipschitz constant (Lf) : %.10e" % Lf)
-        print(" ")
-        print("Starting majorize-minimize scheme (mm_solver)")
-        print("=============================================")
-    
-    # run mm_solver
-    out = optimization.mm_solver(alpha_init, grad_surrogate,
-                                 update_eta, update_stepsize,
-                                 backend=backend,
-                                 nitermax_outer=nitermax_outer,
-                                 nitermax_inner=nitermax_inner,
-                                 tol_outer=tol_outer,
-                                 tol_inner=tol_inner,
-                                 displayer=displayer,
-                                 Ndisplay=Ndisplay, evalE=evalE,
-                                 verbose=verbose, video=video,
-                                 positivity=positivity, msg=msg,
-                                 notest=True)
-    
-    # apply inverse normalization (if needed)
-    if normalize_projections:
-        proj *= scale_factor
-        out['alpha'] *= scale_factor
-    
-    # compute output 4D image
-    alpha = out['alpha']
-    out['w'] = (H.reshape(Nb, M, 1, 1, 1) * alpha.reshape(1, M, *alpha.shape[1:])).sum(1)
-    
-    return out
-
 
 def _check_inputs_(caller, backend, proj=None, B=None, fgrad=None,
                    delta=None, h=None, lbda=None, out_shape=None,
@@ -1494,13 +1697,12 @@ def _check_inputs_(caller, backend, proj=None, B=None, fgrad=None,
     checks._check_type_(int, Ndisplay=Ndisplay, nitermax=nitermax)
     checks._check_ndim_(1, B=B, xgrid=xgrid, ygrid=ygrid, zgrid=zgrid)
     Nb = len(B)
-
+    
     # custom check for tv_multisrc initialization
     if caller == "tv_multisrc" and init is not None:
         checks._check_seq_(t=backend.cls, dtype=dtype,
                            n=len(out_shape), ndim=len(out_shape[0]),
                            allow_array_like=False, init=init)
-
     
     # check lbda > 0 (if not None)
     if lbda is not None and (not isinstance(lbda, (float, int)) or lbda < 0):
