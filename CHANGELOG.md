@@ -17,7 +17,8 @@
   ([#38](../../pull/38))
   
 - added generic majorize-minimize solver in
-  [optimization.py](src/pyepri/optimization.py) ([#37](../../pull/37))
+  [optimization.py](src/pyepri/optimization.py) ([#37](../../pull/37),
+  [#40](../../pull/40))
   
 - added positivity option to source separation algorithms
   ([#35](../../pull/35))

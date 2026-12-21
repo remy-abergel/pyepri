@@ -986,7 +986,7 @@ def mm_solver(alpha, grad_surrogate, update_eta, update_stepsize,
         ηᵏ⁺¹ ∈ argmin_η S(αᵏ, η). This function is used to perform
         the anchor variable update in the MM scheme.
     
-    update_stepsize : <class 'function'>    
+    update_stepsize : <class 'function'>
         Function with prototype ``step = updata_eta(αᵏ, ηᵏ⁺¹)`` that
         returns a float number ``step`` used as initial stepsize for
         the gradient descent algorithm in charge of the computation of
@@ -1037,8 +1037,9 @@ def mm_solver(alpha, grad_surrogate, update_eta, update_stepsize,
         inner iteration falls below ``tol_inner``.
     
     evalE : <class 'function'>
-        A function with prototype ``e = evalE(α)`` that returns the
-        value of the cost (or energy) function at point α.
+        A function with prototype ``fid, reg = evalE(α)`` that returns
+        the value (decomposed into e = fig + reg) of the cost (or
+        energy) function at point α.
     
     verbose : bool, optional
         Enable or disable verbose mode. When enabled, details about
@@ -1351,7 +1352,7 @@ def _check_nd_inputs_(is_monosrc, backend, y=None, lbda=None, A=None,
     
     # verbose, video, positivity, restart, return_best: must be bool
     checks._check_type_(bool, verbose=verbose, video=video,
-                        positivity=positivity, restart=restar,
+                        positivity=positivity, restart=restart,
                         return_best=return_best)
     
     # nitermax: must be a nonnegative integer
@@ -1381,31 +1382,31 @@ def _check_nd_inputs_(is_monosrc, backend, y=None, lbda=None, A=None,
     # TODO: add checks for p_init, ubar_init, etc
     
     # nitermax_outer: must be a nonnegative integer
-    if (not isinstance(nitermax_outer, int)) or (nitermax_outer < 0):
+    if nitermax_outer is not None and ((not isinstance(nitermax_outer, int)) or (nitermax_outer < 0)):
         raise RuntimeError(            
             "Parameter `nitermax_outer` must be a nonnegative int scalar number."
         )
     
     # nitermax_inner: must be a nonnegative integer
-    if (not isinstance(nitermax_inner, int)) or (nitermax_inner < 0):
+    if nitermax_inner is not None and ((not isinstance(nitermax_inner, int)) or (nitermax_inner < 0)):
         raise RuntimeError(            
             "Parameter `nitermax_inner` must be a nonnegative int scalar number."
         )
     
     # nitermin_inner: must be a nonnegative integer
-    if (not isinstance(nitermin_outer, int)) or (nitermin_outer < 0):
+    if nitermin_inner is not None and ((not isinstance(nitermin_outer, int)) or (nitermin_outer < 0)):
         raise RuntimeError(            
             "Parameter `nitermin_inner` must be a nonnegative int scalar number."
         )
     
     # tol_outer: must be a float
-    if not isinstance(tol_outer, (float, int)):
+    if tol_outer is not None and not isinstance(tol_outer, (float, int)):
         raise RuntimeError(            
             "Parameter `tol_outer` must be a float scalar number (int is also tolerated)."
         )
     
     # tol_inner: must be a float
-    if not isinstance(tol_inner, (float, int)):
+    if tol_inner is not None and not isinstance(tol_inner, (float, int)):
         raise RuntimeError(            
             "Parameter `tol_inner` must be a float scalar number (int is also tolerated)."
         )
