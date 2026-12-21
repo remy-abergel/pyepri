@@ -6,6 +6,14 @@
 
 ### Code
 
+- added spectrally informed spectral-spatial image reconstruction
+  function ``lptv_sissi`` in [processing.py](src/pyepri/processing.py)
+  ([#38](../../pull/38)) with new consistency checks
+  ([#42](../../pull/42))
+  
+- added robinson lines generator in
+  [lineshapes.py](src/pyepri/lineshapes.py) ([#42](../../pull/43))
+
 - minor docstring improvements ([#41](../../pull/41))
   
 - increased default precision requested for finufft computations
@@ -14,11 +22,6 @@
   notes](https://github.com/flatironinstitute/finufft/releases/tag/v2.6.0))
   ([#39](../../pull/39))
 
-- added spectrally informed spectral-spatial image reconstruction
-  function ``lptv_sissi`` in [processing.py](src/pyepri/processing.py)
-  ([#38](../../pull/38)) with new consistency checks
-  ([#42](../../pull/42))
-  
 - added generic majorize-minimize solver in
   [optimization.py](src/pyepri/optimization.py) ([#37](../../pull/37),
   [#40](../../pull/40))
@@ -35,9 +38,9 @@
   ([#34](../../pull/34))
   
 - added support for several functions (minimum, svd, movedim,
-  concatenate, unstack, from_seq, from_scal, argmin, argmax) in
-  [backends.py](src/pyepri/backends.py) ([#33](../../pull/33),
-  [#36](../../pull/36))
+  concatenate, unstack, from_seq, from_scal, argmin, argmax,
+  trapzprod) in [backends.py](src/pyepri/backends.py)
+  ([#33](../../pull/33), [#36](../../pull/36), [#43](../../pull/43))
   
 - allow source images to be passed as array-like objects in
   [multisrc.py](src/pyepri/multisrc.py) ([#32](../../pull/32))
