@@ -38,19 +38,19 @@ def tvsolver_cp2011(y, lbda, A, adjA, LA, grad, div, Lgrad,
         Regularization parameter (TV weight :math:`\lambda` in the
         energy :math:`E` defined above).
     
-    A : <class 'function'>
+    A : callable
         Function with prototype ``v = A(u)`` and such that
         ``A(u).shape == y.shape``, corresponding to the linear
         operator to be inverted involved in E (see above).
     
-    adjA : <class 'function'>
+    adjA : callable
         Function with prototype ``u = adjA(v)`` corresponding to the
         adjoint of the linear operator A.
     
     LA : float
         An upper bound for the l2 induced norm of the operator ``A``.
     
-    grad : <class 'function'>
+    grad : callable
         Function with prototype ``g = grad(u)``, used to evaluate the
         discrete gradient of the (mono or multidimensional) signal `u`
         involved in `E`. The signal ``g`` returned by this function
@@ -58,7 +58,7 @@ def tvsolver_cp2011(y, lbda, A, adjA, LA, grad, div, Lgrad,
         ``g[j]`` represents the discrete gradient of ``u`` along its
         j-th axis.
     
-    div : <class 'function'>
+    div : callable
         Function with prototype ``d = div(g)``, corresponding to the
         opposite adjoint of the ``grad`` operator.
     
@@ -377,7 +377,7 @@ def tvsolver_cp2016(init, gradf, Lf, lbda, grad, div, Lgrad,
     init : array_like (with type `backend.cls`)
         Initializer for the primal variable :math:`u` of the scheme.
     
-    gradf : <class 'function'>
+    gradf : callable
         Function with prototype ``y = gradf(u)``, used to evaluate the
         gradient of the data-fidelity function (``f``) at ``u``.
     
@@ -388,7 +388,7 @@ def tvsolver_cp2016(init, gradf, Lf, lbda, grad, div, Lgrad,
         Regularization parameter (TV weight :math:`\lambda` in the
         energy E defined above).
     
-    grad : <class 'function'>
+    grad : callable
         Function with prototype ``g = grad(u)``, used to evaluate the
         discrete gradient of the (mono or multidimensional) signal `u`
         involved in `E`. The signal ``g`` returned by this function
@@ -396,7 +396,7 @@ def tvsolver_cp2016(init, gradf, Lf, lbda, grad, div, Lgrad,
         ``g[j]`` represents the discrete gradient of ``u`` along its
         j-th axis.
     
-    div : <class 'function'>
+    div : callable
         Function with prototype ``d = div(g)``, corresponding to the
         opposite adjoint of the ``grad`` operator.
     
@@ -440,7 +440,7 @@ def tvsolver_cp2016(init, gradf, Lf, lbda, grad, div, Lgrad,
         specifically, ``u`` should be zero at locations where ``mask``
         is equal to zero (or False).
     
-    evalE : <class 'function'>
+    evalE : callable
         A function with prototype ``e = evalE(u)`` that takes as input
         an array_like ``u`` with same size as ``init`` and returns
         ``E(u)``.
@@ -698,7 +698,7 @@ def tvsolver_cp2016_multisrc(init, gradf, Lf, lbda, grad, div, Lgrad,
         Sequence ``init = (init1, init2, ..., initK)`` of initializers
         for the primal variable :math:`u` of the scheme.
     
-    gradf : <class 'function'>
+    gradf : callable
         Function with prototype ``y = gradf(u)``, used to evaluate the
         gradient of the data-fidelity function (``f``) at points ``u``.
     
@@ -709,12 +709,12 @@ def tvsolver_cp2016_multisrc(init, gradf, Lf, lbda, grad, div, Lgrad,
         Regularization parameter (TV weight :math:`\lambda` in the
         energy E defined above).
     
-    grad : <class 'function'>
+    grad : callable
         Function with prototype ``g = grad(v)``, used to evaluate the
         discrete gradient of the mono or multidimensional signals
         :math:`u_j` (i.e., the arrays ``v in u``) involved in `E`.
     
-    div : <class 'function'>
+    div : callable
         Function with prototype ``d = div(g)``, corresponding to the
         opposite adjoint of the ``grad`` operator.
     
@@ -742,7 +742,7 @@ def tvsolver_cp2016_multisrc(init, gradf, Lf, lbda, grad, div, Lgrad,
         Use ``positivity=True`` to impose a positivity constraint for
         ``u`` in the TV-regularized inverse problem defined above.
     
-    evalE : <class 'function'>
+    evalE : callable
         A function with prototype ``e = evalE(u)`` that takes as input
         a sequence of array_like ``u = [u[j] for j in range(K)]`` and
         returns the value of ``E(u)``.
@@ -976,17 +976,17 @@ def mm_solver(alpha, grad_surrogate, update_eta, update_stepsize,
         Input mono or multidimensional signal. Initial value (α⁰) for
         the latent variable.
     
-    grad_surrogate : <class 'function'>
+    grad_surrogate : callable
         Function with prototype ``g = grad_surrogate(α, η)``
         that returns the gradient of the surrogate function (S) at
         point (α, η).
     
-    update_eta : <class 'function'>
+    update_eta : callable
         Function with prototype ``ηᵏ⁺¹ = update_eta(αᵏ)`` that returns
         ηᵏ⁺¹ ∈ argmin_η S(αᵏ, η). This function is used to perform
         the anchor variable update in the MM scheme.
     
-    update_stepsize : <class 'function'>
+    update_stepsize : callable
         Function with prototype ``step = updata_eta(αᵏ, ηᵏ⁺¹)`` that
         returns a float number ``step`` used as initial stepsize for
         the gradient descent algorithm in charge of the computation of
@@ -1036,7 +1036,7 @@ def mm_solver(alpha, grad_surrogate, update_eta, update_stepsize,
         between the gradient mapping at the first and at the current
         inner iteration falls below ``tol_inner``.
     
-    evalE : <class 'function'>
+    evalE : callable
         A function with prototype ``fid, reg = evalE(α)`` that returns
         the value (decomposed into e = fig + reg) of the cost (or
         energy) function at point α.
@@ -1067,7 +1067,7 @@ def mm_solver(alpha, grad_surrogate, update_eta, update_stepsize,
         output to the "total" iteration indexes that are multiples of
         ``Ndisplay``, which speeds up the overall process.
     
-    msg : None or <class 'function'>, optional
+    msg : None or callable, optional
         When given, function with prototype ``m = msg(α)`` that
         returns a string from a latent variable α. This string is
         added to the messages printed to the console (when verbose

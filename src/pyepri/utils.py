@@ -1267,7 +1267,7 @@ def powerit(x0, A, backend=None, tol=1e-7, verbose=False, nitermax=None, notest=
     x0 : array_like or sequence or array_like
         Initializer for the power iteration scheme
     
-    A : <class 'function'>
+    A : callable
         Function with prototype y = A(x) corresponding to a symmetric
         linear operator
     

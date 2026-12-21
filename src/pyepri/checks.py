@@ -6,7 +6,7 @@ def _check_(test, **kwargs):
     Parameters
     ----------
 
-    test : <class 'function'>
+    test : callable
         generic test that will be applied to all non ``None`` values
         in `kwargs`, return type must be ``bool``. 
 

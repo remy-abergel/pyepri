@@ -1740,7 +1740,7 @@ def init_display_monosrc_2d(u, newfig=True, figsize=None,
         Set ``display_labels = True`` to display axes labels (including
         units when given).
     
-    displayFcn : <class 'function'>, optional 
+    displayFcn : callable, optional 
         Function with prototype ``im = displayFcn(u)`` that changes
         the 2D image ``u`` into another 2D image. When `displayFcn` is
         given, the displayed image is ``im = displayFcn(u)`` instead
@@ -1852,7 +1852,7 @@ def update_display_monosrc_2d(u, fg, is_notebook=False, displayFcn=None, adjust_
         notebook (``is_notebook = True``) or not (``is_notebook =
         False``).
     
-    displayFcn : <class 'function'>, optional 
+    displayFcn : callable, optional 
         Function with prototype ``im = displayFcn(u)`` that changes
         the 2D image ``u`` into another 2D image. When `displayFcn` is
         given, the displayed image is ``im = displayFcn(u)`` instead
@@ -1939,7 +1939,7 @@ def init_display_monosrc_3d(u, newfig=True, figsize=None,
         Set ``display_labels = True`` to display axes labels (including
         units when given).
     
-    displayFcn : <class 'function'>, optional 
+    displayFcn : callable, optional 
         Function with prototype ``im = displayFcn(u)`` that changes
         the 3D image ``u`` into another 3D image. When `displayFcn` is
         given, the displayed image is ``im = displayFcn(u)`` instead
@@ -2138,7 +2138,7 @@ def update_display_monosrc_3d(u, fg, is_notebook=False, displayFcn=None, adjust_
         notebook (``is_notebook = True``) or not (``is_notebook =
         False``).
     
-    displayFcn : <class 'function'>, optional 
+    displayFcn : callable, optional 
         Function with prototype ``im = displayFcn(u)`` that changes
         the 3D image ``u`` into another 3D image. When `displayFcn` is
         given, the displayed image is ``im = displayFcn(u)`` instead
@@ -2255,7 +2255,7 @@ def init_display_spectralspatial_4d(u, newfig=True, figsize=None,
         Duration in seconds of pause or sleep (depending on the
         running environment) to perform after image drawing.
     
-    displayFcn : <class 'function'>, optional 
+    displayFcn : callable, optional 
         Function with prototype ``im = displayFcn(u)`` that changes
         the 4D image ``u`` into another 4D image. When `displayFcn` is
         given, the displayed image is ``im = displayFcn(u)`` instead
@@ -2596,7 +2596,7 @@ def update_display_spectralspatial_4d(u, hdl, is_notebook=False,
         notebook (``is_notebook = True``) or not (``is_notebook =
         False``).
     
-    displayFcn : <class 'function'>, optional 
+    displayFcn : callable, optional 
         Function with prototype ``im = displayFcn(u)`` that changes
         the 4D image ``u`` into another 4D image. When `displayFcn` is
         given, the displayed image is ``im = displayFcn(u)`` instead
@@ -2777,7 +2777,7 @@ def init_display_multisrc_2d(u, newfig=True, figsize=None,
         Set ``display_labels = True`` to display axes labels (including
         units when given).
     
-    displayFcn : <class 'function'>, optional 
+    displayFcn : callable, optional 
         Function with prototype ``im = displayFcn(u)`` that changes
         the 3D image ``u`` into another 3D image. When `displayFcn` is
         given, the displayed image is ``im = displayFcn(u)`` instead
@@ -2939,7 +2939,7 @@ def update_display_multisrc_2d(u, fg, is_notebook=False, displayFcn=None, adjust
         notebook (``is_notebook = True``) or not (``is_notebook =
         False``).
     
-    displayFcn : <class 'function'>, optional 
+    displayFcn : callable, optional 
         Function with prototype ``im = displayFcn(u)`` that changes
         the sequence ``u`` into another sequence of 2D images (with
         same length). When `displayFcn` is given, the displayed image
@@ -3034,7 +3034,7 @@ def init_display_multisrc_3d(u, newfig=True, figsize=None,
         Set ``display_labels = True`` to display axes labels (including
         units when given).
     
-    displayFcn : <class 'function'>, optional 
+    displayFcn : callable, optional 
         Function with prototype ``im = displayFcn(u)`` that changes
         the 3D image ``u`` into another 3D image. When `displayFcn` is
         given, the displayed image is ``im = displayFcn(u)`` instead
@@ -3264,7 +3264,7 @@ def update_display_multisrc_3d(u, fg, is_notebook=False, displayFcn=None, adjust
         notebook (``is_notebook = True``) or not (``is_notebook =
         False``).
     
-    displayFcn : <class 'function'>, optional 
+    displayFcn : callable, optional 
         Function with prototype ``im = displayFcn(u)`` that changes
         the sequence ``u`` into another sequence of 2D images (with
         same length). When `displayFcn` is given, the displayed image
@@ -3674,7 +3674,7 @@ class Displayer:
     Class attributes
     ----------------
     
-    init_display : <class 'function'>
+    init_display : callable
         Function with prototype ``fg = init_display(u)`` that can be
         used to draw the input image ``u`` according to the rules
         described above. The returned ``fg`` is the produced image
@@ -3683,18 +3683,18 @@ class Displayer:
         3D image) corresponding to the image instances of each
         produced subplot.
     
-    update_display : <class 'function'>
+    update_display : callable
         Function with prototype ``None = update_display(u, fg)`` that
         can be used to replace the image displayed in ``fg`` (the
         ouptut of the ``init_display`` attribute described above) by
         ``u``.
     
-    get_number : <class 'function'>
+    get_number : callable
         Function with prototype ``fgnum = get_number(fg)`` that return
         the figure number from the output of the ``init_display``
         attribute described above.
     
-    title : <class 'function'>
+    title : callable
         Function with prototype ``None = title(str)`` that can be used
         to update the title (or suptitle when subplots are used) of
         the current figure.
@@ -3704,13 +3704,13 @@ class Displayer:
         interactive notebook environments (``notebook = True``) or not
         (``notebook = False``)
     
-    pause : <class 'function'>
+    pause : callable
         Function with prototype ``None = pause(t=time_sleep)`` used to
         pause (or sleep in interactive python environment) during of
         ``t`` seconds, the default value of ``time_sleep`` is defined
         during the ``pyepri.displayers.Display`` object instanciation.
     
-    clear_output : <class 'function'>
+    clear_output : callable
         Function with prototype ``None = clear_output()`` used to
         clear the currently displayed image within an interactive
         notebook running environment.
@@ -3751,7 +3751,7 @@ class Displayer:
             (see key 'figure.figsize' of the matplotlib configuration
             parameter ``rcParams``).
         
-        displayFcn : <class 'function'>, optional 
+        displayFcn : callable, optional 
             Function with prototype ``im = displayFcn(v)`` that can
             change any source image ``v in u`` into another image with
             same number of dimensions (``im.ndim = v.ndim``). When
