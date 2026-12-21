@@ -198,7 +198,7 @@ def lptv_sissi(*, proj, H, B, fgrad, delta, spatial_shape, d, lbda,
         proj.max()``, and scaled back by multiplying by
         ``scale_factor`` before returning.
     
-    msg : <class 'function'>, optional
+    msg : callable, optional
         Custom function with prototype ``m = msg(α)`` that returns a
         string (to be displayed along the iteration process when
         verbose and/or video mode is enabled) from a latent variable α
@@ -1142,7 +1142,7 @@ def eprfbp2d(proj, fgrad, h, B, xgrid, ygrid, interp1, backend=None,
         Sampling nodes (with unit [length-unit]) along the Y-axis of
         the 2D space (axis with index 0 of the reconstructed image).
     
-    interp1 : <class 'function'> 
+    interp1 : callable 
         One-dimensional interpolation function with prototype ``y =
         interp1(xp,fp,x)``, where ``xp``, ``fp`` and ``x`` are
         one-dimensional arrays (with type `backend.cls`) corresponding
@@ -1422,7 +1422,7 @@ def eprfbp3d(proj, fgrad, h, B, xgrid, ygrid, zgrid, interp1,
         Sampling nodes (with unit [length-unit]) along the Z-axis of
         the 3D space (axis with index 2 of the reconstructed volume).
     
-    interp1 : <class 'function'> 
+    interp1 : callable 
         One-dimensional interpolation function with prototype ``y =
         interp1(xp,fp,x)``, where ``xp``, ``fp`` and ``x`` are
         one-dimensional arrays (with type backend.cls) corresponding
