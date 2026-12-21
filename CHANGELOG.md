@@ -13,7 +13,7 @@
   
 - added robinson lines generator in
   [lineshapes.py](src/pyepri/lineshapes.py) ([#42](../../pull/43))
-
+  
 - minor docstring improvements ([#41](../../pull/41))
   
 - increased default precision requested for finufft computations
@@ -53,11 +53,15 @@
   
 ### Documentation
 
-- added some bibliographic references ([#37](../../pull/37))
-
+- added spectrally informed spectral-spatial image reconstruction
+  tutorials ([#44](../../pull/44))
+  
+- added some bibliographic references ([#37](../../pull/37),
+  [#44](../../pull/44))
+  
 - added positivity option to source separation tutorials
   ([#35](../../pull/35))
-
+  
 - made the display persistent when the example codes are executed as
   scripts ([#30](../../pull/30))
   

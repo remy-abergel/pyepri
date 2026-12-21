@@ -47,5 +47,6 @@ _gallery/getting_started/index
 _gallery/filtered_back_projection/index
 _gallery/tv_regularization/index
 _gallery/sources_separation/index
+_gallery/spectral_spatial/index
 _gallery/core/index
 ```

@@ -61,18 +61,18 @@ sphinx_gallery_conf = {
     'examples_dirs': ['../examples/filtered_back_projection',
                       '../examples/tv_regularization',
                       '../examples/sources_separation',
-                      #'../examples/plug_and_play_regularization',
-                      #'../tutorials',
+                      '../examples/spectral_spatial',
                       '../examples/getting_started',
                       '../examples/core',
+                      #'../examples/spectroscopy',
                       ], # path to input example scripts
     'gallery_dirs': ['_gallery/filtered_back_projection',
                      '_gallery/tv_regularization',
                      '_gallery/sources_separation',
-                     #'_gallery/plug_and_play_regularization',
-                     #'_gallery/tutorials',
+                     '_gallery/spectral_spatial',
                      '_gallery/getting_started',
                      '_gallery/core',
+                     #'_gallery/spectroscopy',
                      ], # path to where to save gallery generated outputs
     'within_subsection_order': FileNameSortKey,
     'example_extensions': {'.py'},
@@ -84,11 +84,11 @@ sphinx_gallery_conf = {
     'remove_config_comments': True,
 }
 suppress_warnings = [ "bibtex.duplicate_citation",
-                      "config.cache" # config.cache : suppress warning
-                                     # about caching caused by the use
-                                     # of FileNameSortKey (could be
-                                     # removed in a near future, see
-                                     # https://github.com/sphinx-gallery/sphinx-gallery/pull/1289)
+                      "config.cache", # config.cache : suppress warning
+                                      # about caching caused by the use
+                                      # of FileNameSortKey (could be
+                                      # removed in a near future, see
+                                      # https://github.com/sphinx-gallery/sphinx-gallery/pull/1289)
                      ]
                     
 # -- PyVista configuration --------------------------------------------------
