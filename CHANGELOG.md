@@ -6,6 +6,8 @@
 
 ### Code
 
+- minor docstring improvements ([#41](../../pull/41))
+
 - increased default precision requested for finufft computations
   because, since finufft v2.6.0, an error is raised when the requested
   precision cannot be achieved (see [Finufft v2.6.0 release
