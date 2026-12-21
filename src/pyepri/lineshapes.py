@@ -1,11 +1,14 @@
-"""Low-level functions for generating EPR spectra using various
-lineshape models (Lorentzian, pseudo-Voigt, Voigt, Robinson)."""
+"""Low-level functions for generating EPR spectra using the Robinson
+model. Other linshapes, (Lorentzian, pseudo-Voigt, Voigt, ...) may be
+added in future releases.
+
+"""
 
 import math
 import numpy as np
 
 def robinson(B, A, B0, R2e, theta, Hm, fm, backend, gamma=2.8025e6, normalize=True):
-    """Compute Robinson line-shapes.
+    """Compute Robinson line(s).
     
     This function performs a fully vectorized computation of one or
     multiple Robinson profile(s).
@@ -13,40 +16,47 @@ def robinson(B, A, B0, R2e, theta, Hm, fm, backend, gamma=2.8025e6, normalize=Tr
     Parameters
     ----------
     
-    B : array_like
-        One-dimensional array with shape ``(len(B), 1)`` corresponding
-        to the magnetic field sampling grid (in Gauss, G) over which
-        the Lorentzian profiles are evaluated.
+    B : array_like (with type `backend.cls`)
+        One dimensional array or 2D array with shape ``(len(B), 1)``
+        corresponding to the magnetic field sampling grid (in Gauss,
+        G) over which the Lorentzian profiles are evaluated.  Note:
+        when ``B`` is one-dimensional, the number of elements in
+        ``A``, ``B0``, ``R2e``, ``theta``, ``Hm`` and ``fm`` must be
+        ``N=1`` (otherwise an error is raised).
     
-    A : array_like
-        One-dimensional array with shape ``(1, N)`` containing the
+    A : array_like (with type `backend.cls`)
+        Scalar array or array with shape ``(1, N)`` containing the
         amplitudes (intensity scaling factors) of the Robinson lines
         to generate.
     
-    B0 : array_like
-        One-dimensional array with shape ``(1, N)`` containing the
+    B0 : array_like (with type `backend.cls`)
+        Scalar array or array with shape ``(1, N)`` containing the
         resonance field positions (centers) of the Robinson lines in
         Gauss (G).
     
-    R2e : array_like
-        One-dimensional array with shape ``(1, N)`` containing the
+    R2e : array_like (with type `backend.cls`)
+        Scalar array or array with shape ``(1, N)`` containing the
         effective linewidth values, expressed in Gauss (G), of the
         Robinson lines.
     
-    theta : array_like
-        One-dimensional array with shape ``(1, N)`` containing the
+    theta : array_like (with type `backend.cls`)
+        Scalar array or array with shape ``(1, N)`` containing the
         microwave bridge phasing parameters, expressed in radian
         (rad), of the Robinson lines.
     
-    Hm : array_like
-        One-dimensional array with shape ``(1, N)`` containing the
+    Hm : array_like (with type `backend.cls`)
+        Scalar array or array with shape ``(1, N)`` containing the
         modulation amplidude values, expressed in Gauss (G), of the
         Robinson lines.
     
-    fm : array_like
-        One-dimensional array with shape ``(1, N)`` containing the
+    fm : array_like (with type `backend.cls`)
+        Scalar array or array with shape ``(1, N)`` containing the
         modulation frequency values, expressed in Hertz (Hz), of the
         Robinson lines.
+    
+    backend : <class 'pyepri.backends.Backend'>
+        A numpy, cupy or torch backend (see :py:mod:`pyepri.backends`
+        module).
     
     gamma : float, optional
         Electron gyromagnetic ratio, expressed in Hertz per Gauss
@@ -65,10 +75,18 @@ def robinson(B, A, B0, R2e, theta, Hm, fm, backend, gamma=2.8025e6, normalize=Tr
     lines : array_like
         A 2D array of shape ``(len(B), N)`` such that ``lines[:, j]``
         corresponds to the Robinson profile sampled at nodes specified
-        in ``B`` and generated with amplitude ``A[j]``, center
-        ``B0[j]``, effective linewidth ``R2e[j]``, microwave bridge
-        phasing ``theta[j]``, modulation amplitude ``Hm[j]`` and
-        modulation frequency ``fm[j]``.
+        in ``B`` and generated using
+        
+        - amplitude ``A`` if ``A`` is a scalar, or ``A[j]`` otherwise;
+        - center ``B0`` if ``B0`` is a scalar, or ``B0[j]`` otherwise;
+        - effective linewidth ``R2e`` if ``R2e`` is a scalar, or
+          ``R2e[j]`` otherwise;
+        - microwave bridge phasing ``theta`` if ``theta`` is a scalar,
+          or ``theta[j]`` otherwise;
+        - modulation amplitude ``Hm`` if ``Hm`` is a scalar, or
+          ``Hm[j]`` otherwise;
+        - modulation frequency ``fm`` if ``fm`` is a scalar, or
+          ``fm[j]`` otherwise.
     
     """
     a0 = (B - B0) + 1j * R2e
