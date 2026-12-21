@@ -8,7 +8,7 @@ of the PyEPRI documentation.
 import pyepri.checks as checks
 import pyepri.monosrc as monosrc
 
-def proj2d(u, delta, B, h, fgrad, backend=None, eps=1e-06,
+def proj2d(u, delta, B, h, fgrad, backend=None, eps=5e-05,
            rfft_mode=True, nodes=None, notest=False):
     """Compute EPR projections of from a sequence of 2D source images.
     
@@ -139,7 +139,7 @@ def proj2d(u, delta, B, h, fgrad, backend=None, eps=1e-06,
     
     return proj
 
-def proj2d_fft(u, delta, B, fft_h, fgrad, backend=None, eps=1e-06,
+def proj2d_fft(u, delta, B, fft_h, fgrad, backend=None, eps=5e-05,
                nodes=None, notest=False):
     """Compute EPR projections of from a sequence of 2D source images (output in Fourier domain).
     
@@ -275,7 +275,7 @@ def proj2d_fft(u, delta, B, fft_h, fgrad, backend=None, eps=1e-06,
     
     return fft_s
 
-def proj2d_rfft(u, delta, B, rfft_h, fgrad, backend=None, eps=1e-06,
+def proj2d_rfft(u, delta, B, rfft_h, fgrad, backend=None, eps=5e-05,
                 nodes=None, notest=False):
     """Compute EPR projections of from a sequence of 2D source images (output in Fourier domain, half of the full spectrum).
     
@@ -412,7 +412,7 @@ def proj2d_rfft(u, delta, B, rfft_h, fgrad, backend=None, eps=1e-06,
     return rfft_s
 
 def backproj2d(proj, delta, B, h, fgrad, out_shape, backend=None,
-               eps=1e-06, rfft_mode=True, nodes=None, notest=False):
+               eps=5e-05, rfft_mode=True, nodes=None, notest=False):
     """Perform EPR backprojection from 2D multisources EPR projections (adjoint of the ``proj2d`` operation).
     
     In the following, and as we did in the documentation of the
@@ -839,7 +839,7 @@ def backproj2d_rfft(rfft_proj, delta, B, rfft_h_conj, fgrad,
     return out
     
 def compute_2d_toeplitz_kernels(B, h, delta, fgrad, src_shape,
-                                backend=None, eps=1e-06,
+                                backend=None, eps=5e-05,
                                 rfft_mode=True, nodes=None,
                                 notest=False):
     """Compute 2D Toeplitz kernels allowing fast computation of a ``proj2d`` followed by a ``backproj2d`` operation.
@@ -1087,7 +1087,7 @@ def apply_2d_toeplitz_kernels(u, rfft2_phi, backend=None, notest=False):
     
     return out
     
-def proj3d(u, delta, B, h, fgrad, backend=None, eps=1e-06,
+def proj3d(u, delta, B, h, fgrad, backend=None, eps=5e-05,
            rfft_mode=True, nodes=None, notest=False):
     """Compute EPR projections of from a sequence of 3D source images.
     
@@ -1223,7 +1223,7 @@ def proj3d(u, delta, B, h, fgrad, backend=None, eps=1e-06,
     
     return proj
 
-def proj3d_fft(u, delta, B, fft_h, fgrad, backend=None, eps=1e-06,
+def proj3d_fft(u, delta, B, fft_h, fgrad, backend=None, eps=5e-05,
                nodes=None, notest=False):
     """Compute EPR projections of from a sequence of 3D source images (output in Fourier domain).
     
@@ -1360,7 +1360,7 @@ def proj3d_fft(u, delta, B, fft_h, fgrad, backend=None, eps=1e-06,
     
     return fft_s
 
-def proj3d_rfft(u, delta, B, rfft_h, fgrad, backend=None, eps=1e-06,
+def proj3d_rfft(u, delta, B, rfft_h, fgrad, backend=None, eps=5e-05,
                 nodes=None, notest=False):
     """Compute EPR projections of from a sequence of 3D source images (output in Fourier domain, half of the full spectrum).
     
@@ -1498,7 +1498,7 @@ def proj3d_rfft(u, delta, B, rfft_h, fgrad, backend=None, eps=1e-06,
     return rfft_s
 
 def backproj3d(proj, delta, B, h, fgrad, out_shape, backend=None,
-               eps=1e-06, rfft_mode=True, nodes=None, notest=False):
+               eps=5e-05, rfft_mode=True, nodes=None, notest=False):
     """Perform EPR backprojection from 3D multisources EPR projections (adjoint of the ``proj3d`` operation).
     
     In the following, and as we did in the documentation of the
@@ -1924,7 +1924,7 @@ def backproj3d_rfft(rfft_proj, delta, B, rfft_h_conj, fgrad,
     return out
     
 def compute_3d_toeplitz_kernels(B, h, delta, fgrad, src_shape,
-                                backend=None, eps=1e-06,
+                                backend=None, eps=5e-05,
                                 rfft_mode=True, nodes=None,
                                 notest=False):
     """Compute 3D Toeplitz kernels allowing fast computation of a ``proj3d`` followed by a ``backproj3d`` operation.

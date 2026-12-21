@@ -128,7 +128,7 @@ def compute_2d_frequency_nodes(B, delta, fgrad, backend=None,
     return nodes
 
 
-def proj2d(u, delta, B, h, fgrad, backend=None, eps=1e-06,
+def proj2d(u, delta, B, h, fgrad, backend=None, eps=5e-05,
            rfft_mode=True, nodes=None, notest=False):
     """Compute EPR projections of a 2D image (adjoint of the backproj2d operation).
     
@@ -244,7 +244,7 @@ def proj2d(u, delta, B, h, fgrad, backend=None, eps=1e-06,
     return out
 
 
-def proj2d_fft(u, delta, B, fft_h, fgrad, backend=None, eps=1e-06,
+def proj2d_fft(u, delta, B, fft_h, fgrad, backend=None, eps=5e-05,
                out=None, nodes=None, notest=False):
     """Compute EPR projections of a 2D image (output in Fourier domain).
     
@@ -370,7 +370,7 @@ def proj2d_fft(u, delta, B, fft_h, fgrad, backend=None, eps=1e-06,
     return out
 
 
-def proj2d_rfft(u, delta, B, rfft_h, fgrad, backend=None, eps=1e-06,
+def proj2d_rfft(u, delta, B, rfft_h, fgrad, backend=None, eps=5e-05,
                 out=None, nodes=None, notest=False):
     """Compute EPR projections of a 2D image (output in Fourier domain, half of the full spectrum).
     
@@ -498,7 +498,7 @@ def proj2d_rfft(u, delta, B, rfft_h, fgrad, backend=None, eps=1e-06,
 
 
 def backproj2d(proj, delta, B, h, fgrad, out_shape, backend=None,
-               eps=1e-06, rfft_mode=True, nodes=None, notest=False):
+               eps=5e-05, rfft_mode=True, nodes=None, notest=False):
     """Perform EPR backprojection from 2D EPR projections (adjoint of the proj2d operation).
     
     Parameters
@@ -614,7 +614,7 @@ def backproj2d(proj, delta, B, h, fgrad, out_shape, backend=None,
 
 
 def backproj2d_fft(fft_proj, delta, B, fft_h_conj, fgrad,
-                   backend=None, out_shape=None, out=None, eps=1e-06,
+                   backend=None, out_shape=None, out=None, eps=5e-05,
                    nodes=None, notest=False):
     """Perform EPR backprojection from 2D EPR projections provided in Fourier domain.
     
@@ -738,7 +738,7 @@ def backproj2d_fft(fft_proj, delta, B, fft_h_conj, fgrad,
 
 
 def backproj2d_rfft(rfft_proj, delta, B, rfft_h_conj, fgrad,
-                    backend=None, out_shape=None, out=None, eps=1e-06,
+                    backend=None, out_shape=None, out=None, eps=5e-05,
                     nodes=None, notest=False):
     """Perform EPR backprojection from 2D EPR projections provided in Fourier domain (half of the full spectrum).
     
@@ -869,7 +869,7 @@ def backproj2d_rfft(rfft_proj, delta, B, rfft_h_conj, fgrad,
 
 
 def compute_2d_toeplitz_kernel(B, h1, h2, delta, fgrad, out_shape,
-                               backend=None, eps=1e-06,
+                               backend=None, eps=5e-05,
                                rfft_mode=True, nodes=None,
                                return_rfft2=False, notest=False):
     """Compute 2D Toeplitz kernel allowing fast computation of a ``proj2d`` followed by a ``backproj2d`` operation.
@@ -1193,7 +1193,7 @@ def compute_3d_frequency_nodes(B, delta, fgrad, backend=None,
     return nodes
 
 
-def proj3d(u, delta, B, h, fgrad, backend=None, eps=1e-06,
+def proj3d(u, delta, B, h, fgrad, backend=None, eps=5e-05,
            rfft_mode=True, nodes=None, notest=False):
     """Compute EPR projections of a 3D image (adjoint of the backproj3d operation).
     
@@ -1310,7 +1310,7 @@ def proj3d(u, delta, B, h, fgrad, backend=None, eps=1e-06,
     return out
 
 
-def proj3d_fft(u, delta, B, fft_h, fgrad, backend=None, eps=1e-06,
+def proj3d_fft(u, delta, B, fft_h, fgrad, backend=None, eps=5e-05,
                out=None, nodes=None, notest=False):
     """Compute EPR projections of a 3D image (output in Fourier domain).
     
@@ -1437,7 +1437,7 @@ def proj3d_fft(u, delta, B, fft_h, fgrad, backend=None, eps=1e-06,
     return out
 
 
-def proj3d_rfft(u, delta, B, rfft_h, fgrad, backend=None, eps=1e-06,
+def proj3d_rfft(u, delta, B, rfft_h, fgrad, backend=None, eps=5e-05,
                 out=None, nodes=None, notest=False):
     """Compute EPR projections of a 3D image (output in Fourier domain, half of the full spectrum).
     
@@ -1566,7 +1566,7 @@ def proj3d_rfft(u, delta, B, rfft_h, fgrad, backend=None, eps=1e-06,
 
 
 def backproj3d(proj, delta, B, h, fgrad, out_shape, backend=None,
-               eps=1e-06, rfft_mode=True, nodes=None, notest=False):
+               eps=5e-05, rfft_mode=True, nodes=None, notest=False):
     """Perform EPR backprojection from 3D EPR projections (adjoint of the proj3d operation).
     
     Parameters
@@ -1681,7 +1681,7 @@ def backproj3d(proj, delta, B, h, fgrad, out_shape, backend=None,
     return out.real
 
 def backproj3d_fft(fft_proj, delta, B, fft_h_conj, fgrad,
-                   backend=None, out_shape=None, out=None, eps=1e-06,
+                   backend=None, out_shape=None, out=None, eps=5e-05,
                    nodes=None, notest=False):
     """Perform EPR backprojection from 3D EPR projections provided in \
     Fourier domain.
@@ -1806,7 +1806,7 @@ def backproj3d_fft(fft_proj, delta, B, fft_h_conj, fgrad,
     return out
 
 def backproj3d_rfft(rfft_proj, delta, B, rfft_h_conj, fgrad,
-                    backend=None, out_shape=None, out=None, eps=1e-06,
+                    backend=None, out_shape=None, out=None, eps=5e-05,
                     nodes=None, notest=False):
     """Perform EPR backprojection from 3D EPR projections provided in Fourier domain (half of the full spectrum).
     
@@ -1939,7 +1939,7 @@ def backproj3d_rfft(rfft_proj, delta, B, rfft_h_conj, fgrad,
 
 
 def compute_3d_toeplitz_kernel(B, h1, h2, delta, fgrad, out_shape,
-                               backend=None, eps=1e-06,
+                               backend=None, eps=5e-05,
                                rfft_mode=True, nodes=None,
                                return_rfft3=False, notest=False):
     """Compute 3D Toeplitz kernel allowing fast computation of a ``proj3d`` followed by a ``backproj3d`` operation.
